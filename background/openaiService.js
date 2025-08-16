@@ -825,6 +825,64 @@ ${statsLines}
       estimatedCostCNY: Math.round(estimatedCost * 7.2 * 100) / 100 // 假设汇率7.2
     };
   }
+
+  /**
+   * AI 嵌入聚类（实验）
+   * 输入标签数组，返回 { center, items }[]
+   */
+  static async clusterTagsWithAI(tags, options = {}) {
+    const config = await StorageManager.getConfig();
+    const apiKey = await StorageManager.getApiKey();
+    if (!apiKey) throw new Error('请先配置OpenAI API密钥');
+
+    const embedEndpoint = (config.apiEndpoint || this.DEFAULT_CONFIG.apiEndpoint) + '/embeddings';
+
+    // 1) 生成嵌入
+    const input = (Array.isArray(tags) ? tags : []).map(t => (t || '').toString());
+    const embedResp = await fetch(embedEndpoint, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: options.embedModel || 'text-embedding-3-small', input })
+    });
+    if (!embedResp.ok) throw new Error('嵌入生成失败');
+    const embedJson = await embedResp.json();
+    const vectors = (embedJson.data || []).map(d => d.embedding);
+
+    // 2) 简单聚类：阈值 + 并查集
+    const sim = (a, b) => {
+      // 余弦相似度
+      let dot = 0, na = 0, nb = 0;
+      for (let i = 0; i < a.length; i++) { const x=a[i], y=b[i]; dot += x*y; na += x*x; nb += y*y; }
+      const denom = Math.sqrt(na) * Math.sqrt(nb) || 1;
+      return dot / denom;
+    };
+
+    const n = vectors.length;
+    const parent = Array.from({length:n}, (_,i)=>i);
+    const find = (x)=> parent[x]===x ? x : (parent[x]=find(parent[x]));
+    const unite = (a,b)=>{ a=find(a); b=find(b); if(a!==b) parent[a]=b; };
+
+    const threshold = typeof options.threshold === 'number' ? options.threshold : 0.82;
+    for (let i=0;i<n;i++) {
+      for (let j=i+1;j<n;j++) {
+        if (sim(vectors[i], vectors[j]) >= threshold) unite(i,j);
+      }
+    }
+
+    // 3) 输出簇（中心 = 最短标签）
+    const groups = new Map();
+    for (let i=0;i<n;i++) {
+      const rep = find(i);
+      if (!groups.has(rep)) groups.set(rep, []);
+      groups.get(rep).push(input[i]);
+    }
+    const clusters = Array.from(groups.values())
+      .map(items => ({ center: items.slice().sort((a,b)=>a.length-b.length)[0], items: Array.from(new Set(items)) }))
+      .filter(c => c.items.length >= (options.minSize || 2))
+      .sort((a,b)=> b.items.length - a.items.length);
+
+    return clusters;
+  }
 }
 
 /**

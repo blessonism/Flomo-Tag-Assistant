@@ -3,7 +3,7 @@
  * 处理消息路由、扩展生命周期管理和错误处理
  */
 
-/* global TagHealth */
+/* global TagHealth, GovernanceQueue */
 
 
 // 导入其他模块
@@ -58,6 +58,8 @@ class BackgroundManager {
 
     // 标签分析V2（MVP）
     this.messageHandlers.set('ANALYZE_TAGS_V2', this.handleAnalyzeTagsV2.bind(this));
+    // AI 聚类（实验）
+    this.messageHandlers.set('ANALYZE_TAGS_AI', this.handleAnalyzeTagsAI.bind(this));
 
     // 治理队列（MVP）
     this.messageHandlers.set('QUEUE_GET', this.handleQueueGet.bind(this));
@@ -581,9 +583,6 @@ class BackgroundManager {
       clusters.sort((a,b)=> b.items.length - a.items.length);
       const topClusters = clusters.slice(0, 12);
 
-      // ---- Governance Queue handlers ----
-
-
       // 3) 健康度评分（MVP）
       const health = TagHealth.computeHealth(take, {});
 
@@ -602,6 +601,27 @@ class BackgroundManager {
       console.error('[BG][AnalyzeV2] failed:', error?.message, { elapsedMs });
       const info = ErrorHandler.handleError(error, 'handleAnalyzeTagsV2');
       throw new Error(info?.message || '分析失败（V2）');
+    }
+  }
+
+  /**
+   * AI 嵌入聚类（实验）
+   */
+  async handleAnalyzeTagsAI(data) {
+    const startedAt = Date.now();
+    try {
+      const { tags = [], options = {} } = data || {};
+      const take = Array.isArray(tags) ? tags.slice(0, Math.max(10, Math.min(200, parseInt(options.topN||80)))) : [];
+      const clusters = await OpenAIService.clusterTagsWithAI(take, { threshold: typeof options.threshold==='number'? options.threshold : 0.82, minSize: 2 });
+      const health = TagHealth.computeHealth(take, {});
+      const stats = { total: take.length, clusters: clusters.length, avgClusterSize: clusters.length? +(clusters.reduce((s,c)=>s+c.items.length,0)/clusters.length).toFixed(2):0 };
+      const elapsedMs = Date.now() - startedAt;
+      return { clusters, health, stats, elapsedMs, version: 'ai-embed-1' };
+    } catch (error) {
+      const elapsedMs = Date.now() - startedAt;
+      console.error('[BG][AnalyzeAI] failed:', error?.message, { elapsedMs });
+      const info = ErrorHandler.handleError(error, 'handleAnalyzeTagsAI');
+      throw new Error(info?.message || 'AI 聚类失败');
     }
   }
 

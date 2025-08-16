@@ -512,6 +512,65 @@ class UIInjector { // eslint-disable-line no-unused-vars
         background: #ffc107;
         color: #333;
       }
+
+      /* AI Audit Report (Apple-like) */
+      .ai-audit-report { background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.08); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.12); padding: 12px; margin-top: 10px; backdrop-filter: saturate(180%) blur(20px); }
+      @media (prefers-color-scheme: dark) {
+        .ai-audit-report { background: rgba(28,28,30,.72); border-color: rgba(255,255,255,.08); box-shadow: 0 12px 36px rgba(0,0,0,.45); }
+      }
+      .ai-header { display:flex; align-items:center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+      .ai-title { display:flex; align-items:center; gap: 8px; font-weight:700; font-size: 14px; color:#111; }
+      .ai-chip { background: var(--accent); color: var(--accent-ink); padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; box-shadow: 0 2px 8px rgba(48,207,121,.35); }
+      .ai-badges { display:flex; align-items:center; gap: 6px; flex-wrap: wrap; }
+      .ai-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:12px; background: rgba(60,60,67,.08); color:#111; border:1px solid rgba(0,0,0,.06); }
+      .ai-badge.positive { background: rgba(48,207,121,.12); color:#0b6e45; border-color: rgba(48,207,121,.24); }
+      .ai-badge.neutral { background: rgba(60,60,67,.08); }
+      .ai-section { border-top: 1px solid rgba(0,0,0,.08); padding-top: 8px; margin-top: 8px; }
+      .ai-section details { border: 1px solid rgba(0,0,0,.06); border-radius: 10px; background: rgba(255,255,255,.6); padding: 8px 10px; }
+      .ai-section summary { cursor: pointer; list-style: none; display:flex; align-items:center; justify-content: space-between; gap: 6px; font-weight:600; }
+      .ai-section summary::-webkit-details-marker { display:none; }
+      .ai-list { margin: 6px 0 0; padding-left: 16px; }
+      .ai-list li { margin: 6px 0; color:#333; }
+      .ai-tag { display:inline-block; padding: 2px 6px; border-radius: 8px; background:#f0f2f4; margin-right:4px; }
+      @media (prefers-color-scheme: dark) {
+        .ai-title { color:#eaeaea; }
+        .ai-badge { color:#eaeaea; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
+        .ai-section { border-top-color: rgba(255,255,255,.08); }
+        .ai-section details { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
+        .ai-list li { color:#e6e6e6; }
+        .ai-tag { background: rgba(255,255,255,.08); }
+      }
+
+      /* Analyze V2 (Apple-like MVP) */
+      .analyze-wrap { display:block; }
+      .analyze-kpis { display:flex; gap:10px; margin: 8px 0 12px; }
+      .analyze-kpi { flex:1; background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.12); backdrop-filter: saturate(180%) blur(12px); min-height: 64px; }
+      .kpi-label { font-size: 12px; color: #666; }
+      .kpi-value { font-size: 20px; font-weight: 700; color: #111; margin-top: 2px; }
+      .analyze-grid { display:grid; grid-template-columns: 1fr; gap: 12px; }
+      .govern-cluster { background: rgba(255,255,255,.85); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 12px; box-shadow: 0 8px 22px rgba(0,0,0,.14); }
+      .cluster-head { display:flex; align-items:center; justify-content: space-between; gap:8px; margin-bottom:8px; }
+      .cluster-title { font-weight: 700; color: #111; font-size: 13px; }
+      .cluster-actions { display:flex; gap:6px; }
+      .cluster-tags { display:flex; flex-wrap:wrap; gap:6px; }
+      .cluster-tag { background:#f1f3f5; padding:5px 10px; border-radius:999px; font-size:12px; }
+      .queue-bar { display:flex; align-items:center; justify-content: space-between; gap:10px; margin:12px 0; padding:10px; border:1px solid rgba(0,0,0,.08); border-radius:10px; background: rgba(255,255,255,.75); box-shadow: 0 6px 16px rgba(0,0,0,.10); }
+      .queue-stats { font-size:12px; color:#555; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+      .queue-stats .sep { opacity: .6; }
+      .queue-actions { display:flex; gap:6px; }
+      .flomo-button.btn-compact { padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(48,207,121,.25); }
+      .flomo-button.secondary.btn-compact { background: rgba(60,60,67,.08); color: #111; }
+      /* Health tone mapping (softer) */
+      .health-good { color: #2aa567; }
+      .health-medium { color: #f5a623; }
+      .health-low { color: #e85d75; }
+      @media (prefers-color-scheme: dark) {
+        .analyze-kpi, .govern-cluster, .queue-bar { background: rgba(28,28,30,.72); border-color: rgba(255,255,255,.08); box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+        .kpi-label { color: #aaa; }
+        .kpi-value, .cluster-title { color: #eaeaea; }
+        .cluster-tag { background: rgba(255,255,255,.08); color: #eaeaea; }
+        .queue-stats { color:#cfcfcf; }
+      }
     `;
 
     document.head.appendChild(style);
@@ -1394,60 +1453,75 @@ class UIInjector { // eslint-disable-line no-unused-vars
         this.hideProgress();
         return ErrorHandler.showUserError('未找到任何标签', 'warning');
       }
+      // 如果开启 AI 聚类开关，则优先走后台 AI 聚类（只读）
+      let cfg = {};
+      try {
+        await MessageManager.sendMessage('PING', {}, { timeoutMs: 3000, retries: 0 });
+        cfg = await MessageManager.sendMessage('GET_CONFIG', {}, { timeoutMs: 15000, retries: 1, retryDelayMs: 800 });
+      } catch (_) { cfg = {}; }
 
       // 渲染占位骨架
       const container = document.querySelector('#flomo-duplicate-tags-container');
       if (container) {
         container.innerHTML = `
-          <div style="margin: 8px 0 16px;">
-            <div style="font-weight:600; font-size:14px;">标签健康度（预览）</div>
-            <div style="display:flex; gap:8px; margin-top:8px;">
-              <div style="flex:1; background:#f4f6f8; padding:10px; border-radius:8px;">
-                <div style="font-size:12px; color:#666;">重复/相似簇</div>
-                <div id="tag-health-clusters" style="font-size:20px; font-weight:700;">--</div>
+          <div class="analyze-wrap">
+            <div class="analyze-kpis">
+              <div class="analyze-kpi">
+                <div class="kpi-label">重复/相似簇</div>
+                <div id="tag-health-clusters" class="kpi-value">--</div>
               </div>
-              <div style="flex:1; background:#f4f6f8; padding:10px; border-radius:8px;">
-                <div style="font-size:12px; color:#666;">孤立标签</div>
-                <div id="tag-health-isolated" style="font-size:20px; font-weight:700;">--</div>
+              <div class="analyze-kpi">
+                <div class="kpi-label">孤立标签</div>
+                <div id="tag-health-isolated" class="kpi-value">--</div>
               </div>
-              <div style="flex:1; background:#f4f6f8; padding:10px; border-radius:8px;">
-                <div style="font-size:12px; color:#666;">健康度</div>
-                <div id="tag-health-score" style="font-size:20px; font-weight:700;">--</div>
+              <div class="analyze-kpi">
+                <div class="kpi-label">健康度</div>
+                <div id="tag-health-score" class="kpi-value">--</div>
               </div>
             </div>
-          </div>
-          <div id="analyze-v2-result" style="display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;"></div>
-          <div id="governance-queue-bar" style="display:none; align-items:center; justify-content: space-between; gap:8px; margin:10px 0; padding:8px; border:1px solid #e9ecef; border-radius:8px; background:#fff;">
-            <div style="font-size:12px; color:#555; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-              <span>健康度：<b id="g-health-score">—</b></span>
-              <span>重复：<b id="g-health-dup">—</b></span>
-              <span>符号：<b id="g-health-symbol">—</b></span>
-              <span>均长：<b id="g-health-avglen">—</b></span>
-              <span style="opacity:.6;">｜</span>
-              <span>操作队列：<b id="governance-queue-count">0</b> 项 · <span id="governance-queue-diff">—</span></span>
-            </div>
-            <div style="display:flex; gap:6px;">
-              <button id="governance-queue-preview" class="flomo-button secondary">预览</button>
-              <button id="governance-queue-apply" class="flomo-button">应用</button>
-              <button id="governance-queue-undo" class="flomo-button secondary">撤销</button>
-              <button id="governance-queue-clear" class="flomo-button secondary">清空</button>
-            </div>
+            <div id="analyze-v2-result" class="analyze-grid"></div>
           </div>
         `;
       }
 
-      this.updateProgress(30, '本地分析（MVP）...', `标签数: ${tags.length}`);
+      this.updateProgress(30, '分析标签…', `标签数: ${tags.length}`);
 
-      // 本地相似度聚类（MVP）：优先使用本地分析，后台仅作为备选
-      let clusters = []; let healthInfo = null;
+      // 小屏 1 列，大屏 2 列
       try {
-        clusters = this.analyzeTagsLocally(tags, { topN: 120, threshold: 0.72, maxGroups: 12, maxGroupSize: 24 });
-        console.log('[AnalyzeV2] local clusters:', clusters.length);
-      } catch (e) {
-        console.warn('[AnalyzeV2] local analyzer failed:', e?.message);
+        const grid = document.querySelector('.analyze-grid');
+        if (grid) {
+          const cols = window.innerWidth >= 1280 ? 2 : 1;
+          grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
+        }
+      } catch (e) { /* noop */ }
+
+      let clusters = []; let healthInfo = null;
+
+      // 如果配置开启，优先尝试 AI 聚类（只读）
+      if (cfg && cfg.enableAIAssistedClustering) {
+        try {
+          await MessageManager.sendMessage('PING', {}, { timeoutMs: 3000, retries: 0 });
+          const respAI = await MessageManager.sendMessage('ANALYZE_TAGS_AI', { tags, options: { topN: 120, threshold: 0.82 } }, { timeoutMs: 180000, retries: 1, retryDelayMs: 1500 });
+          if (respAI && Array.isArray(respAI.clusters) && respAI.clusters.length) {
+            clusters = respAI.clusters;
+            healthInfo = respAI.health || null;
+          }
+        } catch (e) {
+          console.warn('[AnalyzeV2] ai clustering failed, fallback to local', e?.message);
+        }
       }
 
-      // 备选：后台（MVP）
+      // 本地相似度聚类作为回退
+      if (!clusters.length) {
+        try {
+          clusters = this.analyzeTagsLocally(tags, { topN: 120, threshold: 0.72, maxGroups: 12, maxGroupSize: 24 });
+          console.log('[AnalyzeV2] local clusters:', clusters.length);
+        } catch (e) {
+          console.warn('[AnalyzeV2] local analyzer failed:', e?.message);
+        }
+      }
+
+      // 备选：后台本地算法（旧）
       if (!clusters.length) {
         try {
           await MessageManager.sendMessage('PING', {}, { timeoutMs: 3000, retries: 0 });
@@ -1458,7 +1532,7 @@ class UIInjector { // eslint-disable-line no-unused-vars
             console.log('[AnalyzeV2] bg clusters:', clusters.length, 'elapsed:', resp.elapsedMs, 'health:', resp.health?.score);
           }
         } catch (e) {
-          console.warn('[AnalyzeV2] bg analyze failed, fallback to local mock', e?.message);
+          console.warn('[AnalyzeV2] bg analyze failed, fallback to mock', e?.message);
         }
       }
 
@@ -1472,16 +1546,15 @@ class UIInjector { // eslint-disable-line no-unused-vars
       const resultEl = document.querySelector('#analyze-v2-result');
       if (resultEl) {
         resultEl.innerHTML = clusters.map((grp, i) => `
-          <div class="govern-cluster" data-center="${grp.center}" style="background:#fff; border:1px solid #eee; border-radius:8px; padding:10px;">
-            <div style="display:flex; align-items:center; justify-content: space-between; gap:8px; margin-bottom:6px;">
-              <div style="font-weight:600;">簇 #${i+1} · ${grp.center} · ${grp.items.length} 项</div>
-              <div style="display:flex; gap:6px;">
-                <button class="govern-enqueue-merge flomo-button secondary" data-center="${grp.center}">建议合并</button>
-                <button class="govern-enqueue-rename flomo-button secondary" data-center="${grp.center}">重命名为中心</button>
+          <div class="govern-cluster" data-center="${grp.center}">
+            <div class="cluster-head">
+              <div class="cluster-title">簇 #${i+1} · ${grp.center} · ${grp.items.length} 项</div>
+              <div class="cluster-actions">
+                <button class="govern-enqueue-merge flomo-button secondary btn-compact" data-center="${grp.center}">建议合并</button>
               </div>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-              ${grp.items.map(t=>`<span style="background:#f1f3f5; padding:4px 8px; border-radius:999px; font-size:12px;">${t}</span>`).join('')}
+            <div class="cluster-tags">
+              ${grp.items.map(t=>`<span class="cluster-tag">${t}</span>`).join('')}
             </div>
           </div>
         `).join('');
@@ -1498,19 +1571,6 @@ class UIInjector { // eslint-disable-line no-unused-vars
               const others = tags.filter(t=>t!==center);
               await MessageManager.sendMessage('QUEUE_ENQUEUE', { type: 'merge', payload: { primary: center, others } });
               ErrorHandler.showToast('已加入队列：合并','success');
-              refreshCount();
-            } catch(err) { ErrorHandler.showUserError('加入队列失败：'+(err?.message||''), 'error'); }
-          });
-        });
-        resultEl.querySelectorAll('.govern-enqueue-rename').forEach(btn=>{
-          btn.addEventListener('click', async (e)=>{
-            try {
-              const center = e.currentTarget.getAttribute('data-center');
-              const cluster = e.currentTarget.closest('.govern-cluster');
-              const first = cluster.querySelector('span')?.textContent || center;
-              if (!first) return;
-              await MessageManager.sendMessage('QUEUE_ENQUEUE', { type: 'rename', payload: { from: first, to: center } });
-              ErrorHandler.showToast('已加入队列：重命名','success');
               refreshCount();
             } catch(err) { ErrorHandler.showUserError('加入队列失败：'+(err?.message||''), 'error'); }
           });
@@ -1562,9 +1622,18 @@ class UIInjector { // eslint-disable-line no-unused-vars
       const isolatedCount = Math.max(0, tags.length - clusters.reduce((s,g)=>s+g.items.length,0));
       const score = (healthInfo && typeof healthInfo.score === 'number') ? healthInfo.score : Math.max(0, 100 - clusters.length * 2);
 
+      // tone mapping: >=80 green, 50-79 orange, <50 red
+      const applyTone = (el, val) => {
+        if (!el) return;
+        el.classList.remove('health-good','health-medium','health-low');
+        if (val >= 80) el.classList.add('health-good');
+        else if (val >= 50) el.classList.add('health-medium');
+        else el.classList.add('health-low');
+      };
+
       if (cEl) cEl.textContent = String(clusters.length);
       if (iEl) iEl.textContent = String(isolatedCount);
-      if (sEl) sEl.textContent = String(score);
+      if (sEl) { sEl.textContent = String(score); applyTone(sEl, score); }
       // 更新上方条内健康度关键指标
       try {
         const hScore = document.getElementById('g-health-score');
@@ -1649,9 +1718,9 @@ class UIInjector { // eslint-disable-line no-unused-vars
       const norm = (s) => (s || '')
         .toLowerCase()
         .trim()
-        .replace(/[\u0000-\u001F]+/g, '')          // 控制字符
+        .replace(/[\s\S]/g, (ch) => (ch.charCodeAt(0) <= 31 ? '' : ch)) // 去除控制字符，避免 no-control-regex
         .replace(/[！!·•、，,；;:：。]/g, ' ')         // 标点 -> 空格
-        .replace(/[()\[\]{}（）]/g, ' ')            // 括号 -> 空格
+        .replace(/[(){}（）]|\[|\]/g, ' ')          // 括号 -> 空格（将方括号拆出避免无用转义告警）
         .replace(/\s+/g, ' ');                       // 压缩空白
 
       // 先按规范化分桶，选代表项（更短者优先）
@@ -1936,6 +2005,7 @@ class UIInjector { // eslint-disable-line no-unused-vars
     if (!container) return;
 
     const safeList = (arr) => Array.isArray(arr) ? arr : [];
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 
     const overview = audit.overview || {};
     const clusters = safeList(audit.clusters);
@@ -1944,31 +2014,91 @@ class UIInjector { // eslint-disable-line no-unused-vars
     const renames = safeList(audit.renameSuggestions);
     const prunes = safeList(audit.pruneSuggestions);
 
+    const source = esc(audit.source || 'live');
+    const total = typeof overview.totalTags === 'number' ? overview.totalTags : '-';
+    const themes = Array.isArray(overview.themes) ? overview.themes.map(esc) : [];
+    const notes  = Array.isArray(overview.notes)  ? overview.notes.map(esc)  : [];
+
     let html = '';
 
-    html += '<div class="ai-audit-overview">';
-    html += `<h4>概览</h4>`;
-    html += `<p>来源: ${audit.source || 'live'}</p>`;
-    html += `<p>总标签数: ${overview.totalTags || '-'}</p>`;
-    if (overview.themes && overview.themes.length) {
-      html += `<p>主题: ${overview.themes.join('、')}</p>`;
-    }
-    if (overview.notes && overview.notes.length) {
-      html += `<p>说明: ${overview.notes.join('；')}</p>`;
-    }
-    html += '</div>';
+    html += '<div class="ai-audit-report">';
+    html += '  <div class="ai-header">';
+    html += '    <div class="ai-title"><span class="ai-chip">AI 审计</span><span>标签体系报告</span></div>';
+    html += '    <div class="ai-badges">';
+    html += `      <span class="ai-badge neutral">来源 ${source}</span>`;
+    html += `      <span class="ai-badge neutral">总标签 ${esc(total)}</span>`;
+    html += `      <span class="ai-badge positive">聚类 ${clusters.length}</span>`;
+    html += `      <span class="ai-badge neutral">合并 ${merges.length}</span>`;
+    html += `      <span class="ai-badge neutral">层级 ${hier.length}</span>`;
+    html += `      <span class="ai-badge neutral">重命名 ${renames.length}</span>`;
+    html += `      <span class="ai-badge neutral">剪枝 ${prunes.length}</span>`;
+    html += '    </div>';
+    html += '  </div>';
 
-    const renderList = (title, items, renderItem) => {
-      html += `<div class="ai-audit-section"><h4>${title} (${items.length})</h4><ul>`;
-      for (const item of items) html += `<li>${renderItem(item)}</li>`;
-      html += '</ul></div>';
+    // 概览
+    html += '  <div class="ai-section">';
+    html += '    <details open>';
+    html += '      <summary>概览</summary>';
+    html += '      <ul class="ai-list">';
+    if (themes.length) html += `        <li><strong>主题：</strong>${themes.join('、')}</li>`;
+    if (notes.length)  html += `        <li><strong>说明：</strong>${notes.join('；')}</li>`;
+    html += '      </ul>';
+    html += '    </details>';
+    html += '  </div>';
+
+    const joinTags = (arr) => (Array.isArray(arr) ? arr : []).map(t => `<span class="ai-tag">${esc(t)}</span>`).join('');
+
+    // 各章节 helper
+    const renderSection = (title, items, itemHtmlBuilder) => {
+      html += '  <div class="ai-section">';
+      html += `    <details ${items.length ? '' : 'open'}>`;
+      html += `      <summary>${title}（${items.length}）</summary>`;
+      if (!items.length) {
+        html += '      <div class="ai-list" style="color:#666; padding:6px 0 0;">暂无内容</div>';
+      } else {
+        html += '      <ul class="ai-list">';
+        for (const it of items) html += `        <li>${itemHtmlBuilder(it)}</li>`;
+        html += '      </ul>';
+      }
+      html += '    </details>';
+      html += '  </div>';
     };
 
-    renderList('聚类', clusters, (c) => `${c.name || c.theme || ''} — [${(c.tags||[]).join(', ')}] ${c.rationale? '｜'+c.rationale: ''}`);
-    renderList('合并建议', merges, (m) => `[${(m.tags||[]).join(', ')}] → ${m.primaryTag}｜${m.reason||''}`);
-    renderList('层级建议', hier, (h) => `${h.parent} → [${(h.children||[]).join(', ')}]｜${h.rationale||''}`);
-    renderList('重命名建议', renames, (r) => `${r.from} → ${r.to}｜${r.reason||''}`);
-    renderList('剪枝建议', prunes, (p) => `${p.tag}｜${p.reason||''}`);
+    renderSection('聚类', clusters, (c) => {
+      const title = esc(c.name || c.theme || '');
+      const tags  = joinTags(c.tags || []);
+      const why   = c.rationale ? `｜${esc(c.rationale)}` : '';
+      return `${title ? `<strong>${title}</strong> — ` : ''}${tags} ${why}`;
+    });
+
+    renderSection('合并建议', merges, (m) => {
+      const from = joinTags(m.tags || []);
+      const to   = `<span class="ai-tag" style="background:rgba(48,207,121,.12); border:1px solid rgba(48,207,121,.24); color:#0b6e45;">${esc(m.primaryTag)}</span>`;
+      const why  = m.reason ? `｜${esc(m.reason)}` : '';
+      return `${from} → ${to}${why}`;
+    });
+
+    renderSection('层级建议', hier, (h) => {
+      const parent = `<span class="ai-tag">${esc(h.parent)}</span>`;
+      const children = joinTags(h.children || []);
+      const why = h.rationale ? `｜${esc(h.rationale)}` : '';
+      return `${parent} → ${children}${why}`;
+    });
+
+    renderSection('重命名建议', renames, (r) => {
+      const from = `<span class="ai-tag">${esc(r.from)}</span>`;
+      const to = `<span class="ai-tag">${esc(r.to)}</span>`;
+      const why = r.reason ? `｜${esc(r.reason)}` : '';
+      return `${from} → ${to}${why}`;
+    });
+
+    renderSection('剪枝建议', prunes, (p) => {
+      const tag = `<span class="ai-tag">${esc(p.tag)}</span>`;
+      const why = p.reason ? `｜${esc(p.reason)}` : '';
+      return `${tag}${why}`;
+    });
+
+    html += '</div>';
 
     container.innerHTML = html;
   }
@@ -1996,23 +2126,20 @@ class UIInjector { // eslint-disable-line no-unused-vars
 
     similarGroups.forEach((group, index) => {
       html += `
-        <div class="similarity-group" style="margin-bottom: 15px; padding: 12px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid var(--accent);">
-          <div style="font-weight: bold; margin-bottom: 8px; color: #333;">
-            相似组 ${index + 1} (相似度: ${(group.similarity * 100).toFixed(1)}%)
+        <div class="govern-cluster">
+          <div class="cluster-head">
+            <div class="cluster-title">相似组 ${index + 1} · ${(group.similarity * 100).toFixed(1)}%</div>
+            <div class="cluster-actions">
+              <button class="flomo-button secondary btn-compact" onclick='UIInjector.mergeSimilarTags(${JSON.stringify({tags:group.tags, primaryTag: group.primaryTag || group.tags?.[0] || '', reason: group.reason || "语义相似"}).replace(/"/g, "&quot;")})'>合并建议</button>
+            </div>
           </div>
-          <div style="margin-bottom: 8px;">
-            <strong>标签:</strong> ${group.tags.map(tag => `<span style="background: #e3f2fd; padding: 2px 6px; border-radius: 4px; margin-right: 4px;">${tag}</span>`).join('')}
+          <div class="cluster-tags">
+            ${group.tags.map(tag => `<span class="cluster-tag">${tag}</span>`).join('')}
           </div>
-          <div style="margin-bottom: 8px; color: #666;">
-            <strong>原因:</strong> ${group.reason}
+          <div class="ai-list" style="margin-top:6px;">
+            <div style="color:#666; font-size:12px;"><strong>原因:</strong> ${group.reason || '语义相似'}</div>
+            <div style="margin-top:6px;"><strong>建议保留:</strong> <span class="cluster-tag" style="background:rgba(48,207,121,.12); border:1px solid rgba(48,207,121,.24); color:#0b6e45;">${group.primaryTag || group.tags?.[0] || ''}</span></div>
           </div>
-          <div style="margin-bottom: 8px;">
-            <strong>建议保留:</strong> <span style="background: #c8e6c9; padding: 2px 6px; border-radius: 4px;">${group.primaryTag}</span>
-          </div>
-          <button onclick="UIInjector.mergeSimilarTags(${JSON.stringify(group).replace(/"/g, '&quot;')})"
-                  style="background: #28a745; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">
-            合并标签
-          </button>
         </div>
       `;
     });
