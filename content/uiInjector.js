@@ -1501,7 +1501,10 @@ class UIInjector { // eslint-disable-line no-unused-vars
       if (cfg && cfg.enableAIAssistedClustering) {
         try {
           await MessageManager.sendMessage('PING', {}, { timeoutMs: 3000, retries: 0 });
-          const respAI = await MessageManager.sendMessage('ANALYZE_TAGS_AI', { tags, options: { topN: 120, threshold: 0.82 } }, { timeoutMs: 180000, retries: 1, retryDelayMs: 1500 });
+          const strictness = Math.max(70, Math.min(95, parseInt(cfg.aiClusterStrictness || 82)));
+          console.log('[AnalyzeV2][AI] enabled(chat), strictness=', strictness, 'tags=', tags.length);
+          const respAI = await MessageManager.sendMessage('ANALYZE_TAGS_AI', { tags, options: { topN: 120, strictness } }, { timeoutMs: 180000, retries: 1, retryDelayMs: 1500 });
+          console.log('[AnalyzeV2][AI] resp(chat) clusters=', Array.isArray(respAI?.clusters) ? respAI.clusters.length : 'n/a', 'version=', respAI?.version, 'elapsed=', respAI?.elapsedMs);
           if (respAI && Array.isArray(respAI.clusters) && respAI.clusters.length) {
             clusters = respAI.clusters;
             healthInfo = respAI.health || null;
@@ -1550,7 +1553,7 @@ class UIInjector { // eslint-disable-line no-unused-vars
             <div class="cluster-head">
               <div class="cluster-title">簇 #${i+1} · ${grp.center} · ${grp.items.length} 项</div>
               <div class="cluster-actions">
-                <button class="govern-enqueue-merge flomo-button secondary btn-compact" data-center="${grp.center}">建议合并</button>
+                <button class="govern-enqueue-merge flomo-button secondary btn-compact" data-center="${grp.center}" ${ (Array.isArray(grp.items) && grp.items.length>1) ? '' : 'disabled title="仅一个标签，无法合并"' }>建议合并</button>
               </div>
             </div>
             <div class="cluster-tags">
@@ -1559,9 +1562,6 @@ class UIInjector { // eslint-disable-line no-unused-vars
           </div>
         `).join('');
         // 绑定按钮事件
-        const refreshCount = async ()=>{
-          try { const q = await MessageManager.sendMessage('QUEUE_GET'); const el = document.getElementById('governance-queue-count'); if (el) el.textContent = String(q?.length||0); } catch(err){ console.warn('[Queue] refresh failed', err); }
-        };
         resultEl.querySelectorAll('.govern-enqueue-merge').forEach(btn=>{
           btn.addEventListener('click', async (e)=>{
             try {
@@ -1569,10 +1569,12 @@ class UIInjector { // eslint-disable-line no-unused-vars
               const items = e.currentTarget.closest('.govern-cluster').querySelectorAll('span');
               const tags = Array.from(items).map(el=>el.textContent).filter(Boolean);
               const others = tags.filter(t=>t!==center);
-              await MessageManager.sendMessage('QUEUE_ENQUEUE', { type: 'merge', payload: { primary: center, others } });
-              ErrorHandler.showToast('已加入队列：合并','success');
-              refreshCount();
-            } catch(err) { ErrorHandler.showUserError('加入队列失败：'+(err?.message||''), 'error'); }
+              if (!others.length) { ErrorHandler.showUserError('该簇没有可合并项', 'warning'); return; }
+              const ok = confirm(`确认将 ${others.join('、')} 合并为 “${center}” 吗？`);
+              if (!ok) return;
+              await MessageManager.sendMessage('MERGE_TAGS', { tagGroups: [{ tags, primaryTag: center }], mergeStrategy: 'keep_most_used' });
+              ErrorHandler.showToast('合并完成','success');
+            } catch(err) { ErrorHandler.showUserError('合并失败：'+(err?.message||''), 'error'); }
           });
         });
       }
@@ -1990,6 +1992,9 @@ class UIInjector { // eslint-disable-line no-unused-vars
       this.updateProgress(100, '审计完成', '');
       this.hideProgress();
 
+      if (!audit || typeof audit !== 'object') {
+        return ErrorHandler.showUserError('AI 审计失败：返回空结果', 'error');
+      }
       this.displayAuditResults(audit);
     } catch (error) {
       this.hideProgress();
@@ -2003,6 +2008,11 @@ class UIInjector { // eslint-disable-line no-unused-vars
   static displayAuditResults(audit) {
     const container = document.querySelector('#flomo-duplicate-tags-container');
     if (!container) return;
+
+    if (!audit || typeof audit !== 'object') {
+      container.innerHTML = '<p style="color:#666;">AI 审计结果为空或格式不正确</p>';
+      return;
+    }
 
     const safeList = (arr) => Array.isArray(arr) ? arr : [];
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));

@@ -746,6 +746,83 @@ ${statsLines}
   }
 
   /**
+   * 构建“对话式聚类”Prompt（Gemini/兼容 OpenAI Chat 格式）
+   */
+  static buildChatClusterPrompt(tags, options = {}) {
+    const take = Array.isArray(tags) ? tags.slice(0, Math.max(10, Math.min(200, parseInt(options.topN || 80)))) : [];
+    const strict = Math.max(70, Math.min(95, parseInt(options.strictness || 82)));
+    const strictHint = strict >= 88 ? '更严格（仅合并高度同义/缩写）' : (strict <= 75 ? '更宽松（可合并较近似的概念）' : '中等严格');
+
+    return `你是中文标签治理专家，请将以下标签按“语义同义/缩写/常见变体”聚成小簇。
+
+要求：
+- 仅使用给定标签，禁止引入新标签
+- 每个簇 2–6 项；若无法找到至少2项，请不要创建该簇
+- 同一个标签不能出现在多个簇
+- 对中英/缩写/大小写/符号差异进行统一（如：AI=人工智能，JavaScript=JS）
+- 输出严格 JSON：{"clusters":[{"center":"...","items":["...","..."],"rationale":"..."}]}
+- 严格度：${strict}（${strictHint}）
+
+标签：\n${take.map(t=>`- ${t}`).join('\n')}`;
+  }
+
+  /**
+   * 安全解析对话式聚类结果
+   */
+  static parseChatClusters(responseText) {
+    try {
+      const jsonMatch = responseText && responseText.match && responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('响应中未找到有效的JSON');
+      const data = JSON.parse(jsonMatch[0]);
+      const seen = new Set();
+
+      const clusters = (Array.isArray(data.clusters) ? data.clusters : [])
+        .map(c => ({
+          center: (c.center||'').toString().trim(),
+          items: Array.from(new Set((Array.isArray(c.items)? c.items: []).map(x => (x||'').toString().trim()))),
+          rationale: (c.rationale||'').toString().trim()
+        }))
+        .filter(c => c.center && c.items.includes(c.center) && c.items.length >= 2)
+        .map(c => ({
+          center: c.items.slice().sort((a,b)=>a.length-b.length)[0],
+          items: c.items
+        }))
+        .filter(c => {
+          // 去重：如果 items 与已有簇高度重叠则丢弃
+          const key = c.items.slice().sort().join('|');
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+
+      return clusters;
+    } catch (e) {
+      console.error('[ChatCluster] parse failed', e?.message, 'raw:', responseText);
+      return [];
+    }
+  }
+
+  /**
+   * 使用对话式模型（如 Gemini 2.5 Pro via OpenAI 兼容端点）生成聚类
+   */
+  static async generateClustersByChat(tags, options = {}) {
+    const config = await StorageManager.getConfig();
+    const apiKey = await StorageManager.getApiKey();
+    if (!apiKey) throw new Error('请先配置OpenAI API密钥');
+
+    const prompt = this.buildChatClusterPrompt(tags, options);
+    const response = await this.callChatCompletion(prompt, {
+      model: config.model || this.DEFAULT_CONFIG.model,
+      maxTokens: 1200,
+      temperature: 0.1
+    });
+    const clusters = this.parseChatClusters(response);
+    console.log('[ChatCluster] parsed', { clusters: clusters.length });
+    return clusters;
+  }
+
+
+  /**
    * 数组分块工具
    */
   static chunkArray(array, chunkSize) {
@@ -837,20 +914,42 @@ ${statsLines}
 
     const embedEndpoint = (config.apiEndpoint || this.DEFAULT_CONFIG.apiEndpoint) + '/embeddings';
 
+    // 0) 预处理与别名
+    const normalize = (s)=> (s||'').toString().toLowerCase().trim()
+      .replace(/[，,。!?！？·•・]/g,' ')
+      .replace(/[(){}\[\]（）]/g,'') /* eslint-disable-line no-useless-escape */
+      .replace(/[-_]/g,' ')
+      .replace(/\s+/g,' ');
+    const aliasGroups = [ ['ai','人工智能'], ['js','javascript'], ['ml','机器学习'], ['nlp','自然语言处理'] ];
+    const aliasMap = new Map();
+    for (const g of aliasGroups) { const canon = g[0]; for (const k of g) aliasMap.set(k, canon); }
+    const raw = Array.isArray(tags) ? tags.map(t=> (t||'').toString()) : [];
+    const norm = raw.map(normalize);
+
+    console.log('[AICluster] start', { count: raw.length, threshold: options.threshold ?? 0.78 });
+
     // 1) 生成嵌入
-    const input = (Array.isArray(tags) ? tags : []).map(t => (t || '').toString());
+    const embedInput = norm;
     const embedResp = await fetch(embedEndpoint, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: options.embedModel || 'text-embedding-3-small', input })
+      body: JSON.stringify({ model: options.embedModel || 'text-embedding-3-small', input: embedInput })
     });
-    if (!embedResp.ok) throw new Error('嵌入生成失败');
+    if (!embedResp.ok) {
+      const errText = await embedResp.text().catch(()=> '');
+      console.error('[AICluster] embeddings failed', embedResp.status, errText);
+      throw new Error('嵌入生成失败');
+    }
     const embedJson = await embedResp.json();
     const vectors = (embedJson.data || []).map(d => d.embedding);
+    if (!vectors.length || !Array.isArray(vectors[0])) {
+      console.warn('[AICluster] empty vectors');
+      return [];
+    }
+    console.log('[AICluster] vectors', { n: vectors.length, dim: vectors[0].length });
 
-    // 2) 简单聚类：阈值 + 并查集
+    // 2) 简单聚类：别名并查集 + 余弦相似度并查集
     const sim = (a, b) => {
-      // 余弦相似度
       let dot = 0, na = 0, nb = 0;
       for (let i = 0; i < a.length; i++) { const x=a[i], y=b[i]; dot += x*y; na += x*x; nb += y*y; }
       const denom = Math.sqrt(na) * Math.sqrt(nb) || 1;
@@ -862,24 +961,38 @@ ${statsLines}
     const find = (x)=> parent[x]===x ? x : (parent[x]=find(parent[x]));
     const unite = (a,b)=>{ a=find(a); b=find(b); if(a!==b) parent[a]=b; };
 
-    const threshold = typeof options.threshold === 'number' ? options.threshold : 0.82;
+    // 先根据别名直接合并
     for (let i=0;i<n;i++) {
       for (let j=i+1;j<n;j++) {
+        const ai = aliasMap.get(norm[i]) || norm[i];
+        const aj = aliasMap.get(norm[j]) || norm[j];
+        if (ai === aj) unite(i,j);
+      }
+    }
+
+    const threshold = typeof options.threshold === 'number' ? options.threshold : 0.78; // 稍微放宽
+    for (let i=0;i<n;i++) {
+      for (let j=i+1;j<n;j++) {
+        if (find(i) === find(j)) continue;
         if (sim(vectors[i], vectors[j]) >= threshold) unite(i,j);
       }
     }
 
-    // 3) 输出簇（中心 = 最短标签）
+    // 3) 输出簇（中心 = 最短原始标签）
     const groups = new Map();
     for (let i=0;i<n;i++) {
       const rep = find(i);
       if (!groups.has(rep)) groups.set(rep, []);
-      groups.get(rep).push(input[i]);
+      groups.get(rep).push(raw[i]);
     }
     const clusters = Array.from(groups.values())
       .map(items => ({ center: items.slice().sort((a,b)=>a.length-b.length)[0], items: Array.from(new Set(items)) }))
       .filter(c => c.items.length >= (options.minSize || 2))
       .sort((a,b)=> b.items.length - a.items.length);
+
+    // 调试信息：规模分布
+    const dist = clusters.reduce((m,c)=> (m[c.items.length]=(m[c.items.length]||0)+1, m), {});
+    console.log('[AICluster] result', { clusters: clusters.length, dist });
 
     return clusters;
   }

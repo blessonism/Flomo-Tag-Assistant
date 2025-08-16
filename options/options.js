@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
   // 表单元素
   const apiKeyInput = document.getElementById('apiKey');
   const apiBaseUrlInput = document.getElementById('apiBaseUrl');
+  const enableAIAssistedClustering = document.getElementById('enableAIAssistedClustering');
+  const aiClusterStrictness = document.getElementById('aiClusterStrictness');
   const modelTypeSelect = document.getElementById('modelType');
   const presetModelSelect = document.getElementById('presetModel');
   const customModelInput = document.getElementById('customModel');
@@ -57,6 +59,9 @@ document.addEventListener('DOMContentLoaded', function() {
       similarityThreshold: parseFloat(similarityThresholdSelect.value),
       // 新增：标签插入方式
       tagInsertMode: tagInsertModeSelect.value || 'same_line',
+      // 实验：AI 聚类
+      enableAIAssistedClustering: !!enableAIAssistedClustering.checked,
+      aiClusterStrictness: Math.max(70, Math.min(95, parseInt(aiClusterStrictness.value || '82'))),
       // 添加必要的配置字段（使用默认值）
       maxRequestsPerMinute: 20,
       cacheExpirationHours: 24,
@@ -217,6 +222,10 @@ document.addEventListener('DOMContentLoaded', function() {
         tagInsertModeSelect.value = result.tagInsertMode;
       }
       autoExitAfterInsertSelect.value = (result.autoExitAfterInsert ? 'true' : 'false');
+
+      // 实验：AI 聚类
+      enableAIAssistedClustering.checked = !!result.enableAIAssistedClustering;
+      aiClusterStrictness.value = String(Math.round(Math.max(70, Math.min(95, parseInt(result.aiClusterStrictness || 82)))));
     } catch (error) {
       console.error('加载设置失败:', error);
     }
