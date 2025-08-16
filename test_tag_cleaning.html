@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>标签清理测试工具</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 4px; }
+        .section h3 { margin-top: 0; color: #333; }
+        .test-case { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+        .test-input { font-weight: bold; color: #007bff; }
+        .test-output { font-weight: bold; color: #28a745; }
+        .test-failed { color: #dc3545; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input { padding: 8px; width: 300px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        .results { background: #f8f9fa; padding: 15px; border-radius: 4px; white-space: pre-wrap; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h1>标签清理功能测试</h1>
+    <p>测试扩展的标签文本清理功能，确保移除多余的数字和字符</p>
+    
+    <div class="section">
+        <h3>🧪 预定义测试用例</h3>
+        <button onclick="runPredefinedTests()">运行所有测试</button>
+        <div id="predefinedResults"></div>
+    </div>
+    
+    <div class="section">
+        <h3>✏️ 自定义测试</h3>
+        <input type="text" id="customInput" placeholder="输入要清理的标签文本" />
+        <button onclick="testCustomInput()">清理测试</button>
+        <div id="customResults" class="results"></div>
+    </div>
+    
+    <script>
+        // 复制扩展中的cleanTagText函数
+        function cleanTagText(tagText) {
+            if (!tagText || typeof tagText !== 'string') {
+                return '';
+            }
+            
+            return tagText
+                .trim()                    // 移除首尾空格
+                .replace(/^#+/, '')        // 移除开头的#号
+                .replace(/\(\d+\)$/, '')   // 移除末尾的 (数字)
+                .replace(/\s+\d+$/, '')    // 移除末尾的 空格+数字
+                .replace(/^\d+\s+/, '')    // 移除开头的 数字+空格
+                .replace(/\d+$/, '')       // 移除纯数字后缀
+                .replace(/\s{2,}/g, ' ')   // 将多个空格替换为单个空格
+                .trim();                   // 再次清理首尾空格
+        }
+        
+        function runPredefinedTests() {
+            const testCases = [
+                { input: "工作12", expected: "工作" },
+                { input: "项目管理 5", expected: "项目管理" },
+                { input: "#技术", expected: "技术" },
+                { input: "##编程", expected: "编程" },
+                { input: "生活(10)", expected: "生活" },
+                { input: "学习 (25)", expected: "学习" },
+                { input: "3 娱乐", expected: "娱乐" },
+                { input: "15 健康", expected: "健康" },
+                { input: "思考   想法", expected: "思考 想法" },
+                { input: "  #工作 25  ", expected: "工作" },
+                { input: "阅读123", expected: "阅读" },
+                { input: "旅行(8)", expected: "旅行" },
+                { input: "   ", expected: "" },
+                { input: "", expected: "" },
+                { input: null, expected: "" },
+                { input: undefined, expected: "" },
+                { input: "纯标签", expected: "纯标签" },
+                { input: "中文标签", expected: "中文标签" },
+                { input: "English Tag 5", expected: "English Tag" },
+                { input: "#mixed中英文 10", expected: "mixed中英文" }
+            ];
+            
+            const resultsDiv = document.getElementById('predefinedResults');
+            resultsDiv.innerHTML = '';
+            
+            let passedCount = 0;
+            let totalCount = testCases.length;
+            
+            testCases.forEach((testCase, index) => {
+                const result = cleanTagText(testCase.input);
+                const passed = result === testCase.expected;
+                
+                if (passed) passedCount++;
+                
+                const testDiv = document.createElement('div');
+                testDiv.className = 'test-case';
+                testDiv.innerHTML = `
+                    <div><span class="test-input">输入:</span> "${testCase.input}"</div>
+                    <div><span class="test-output">输出:</span> "${result}"</div>
+                    <div><span class="${passed ? 'test-output' : 'test-failed'}">
+                        ${passed ? '✅ 通过' : `❌ 失败 (期望: "${testCase.expected}")`}
+                    </span></div>
+                `;
+                
+                resultsDiv.appendChild(testDiv);
+            });
+            
+            const summaryDiv = document.createElement('div');
+            summaryDiv.style.marginTop = '20px';
+            summaryDiv.style.fontWeight = 'bold';
+            summaryDiv.style.padding = '10px';
+            summaryDiv.style.backgroundColor = passedCount === totalCount ? '#d4edda' : '#f8d7da';
+            summaryDiv.style.border = `1px solid ${passedCount === totalCount ? '#c3e6cb' : '#f5c6cb'}`;
+            summaryDiv.style.borderRadius = '4px';
+            summaryDiv.textContent = `测试结果: ${passedCount}/${totalCount} 通过`;
+            
+            resultsDiv.appendChild(summaryDiv);
+        }
+        
+        function testCustomInput() {
+            const input = document.getElementById('customInput').value;
+            const result = cleanTagText(input);
+            
+            const resultsDiv = document.getElementById('customResults');
+            resultsDiv.textContent = `输入: "${input}"\n输出: "${result}"`;
+        }
+        
+        // 页面加载时运行测试
+        document.addEventListener('DOMContentLoaded', function() {
+            runPredefinedTests();
+        });
+    </script>
+</body>
+</html>

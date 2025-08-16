@@ -1,0 +1,44 @@
+# Node dependencies
+node_modules/
+
+# Logs
+logs/
+*.log
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test coverage
+coverage/
+
+# Build/artifacts (web-ext, packaging)
+dist/
+web-ext-artifacts/
+.web-extension-id
+*.zip
+*.xpi
+*.crx
+
+# Caches
+.cache/
+.eslintcache
+.jest-cache/
+
+# Environment & local config (keep example files committed)
+.env
+.env.*
+!.env.example
+.npmrc
+
+# Editor/OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Keys (when packaging Chrome extensions)
+key.pem
+

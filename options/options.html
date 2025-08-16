@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flomo智能标签管理器 - 设置</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #f8f9fa;
+    }
+    .container {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      background: linear-gradient(45deg, #4080ff, #40c0ff);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 32px;
+    }
+    h1 {
+      margin: 0;
+      color: #333;
+    }
+    .section {
+      margin-bottom: 24px;
+    }
+    .section h2 {
+      color: #555;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 8px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #333;
+    }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #4080ff;
+    }
+    .help-text {
+      font-size: 12px;
+      color: #666;
+      margin-top: 4px;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #4080ff;
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #3070ef;
+    }
+    .btn-secondary {
+      background: #6c757d;
+      color: white;
+      margin-left: 8px;
+    }
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+    .status {
+      padding: 12px;
+      border-radius: 6px;
+      margin: 16px 0;
+      text-align: center;
+      display: none;
+    }
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+    .form-group.hidden {
+      display: none;
+    }
+    .model-info {
+      margin-top: 8px;
+      padding: 8px;
+      background: #f8f9fa;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">🏷️</div>
+      <h1>Flomo智能标签管理器设置</h1>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="section">
+      <h2>OpenAI API 配置</h2>
+      <div class="form-group">
+        <label for="apiKey">API 密钥</label>
+        <input type="password" id="apiKey" placeholder="请输入你的 OpenAI API 密钥">
+        <div class="help-text">
+          在 <a href="https://platform.openai.com/api-keys" target="_blank">OpenAI 平台</a> 获取 API 密钥
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="apiBaseUrl">API 基础URL</label>
+        <input type="text" id="apiBaseUrl" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
+        <div class="help-text">使用第三方 OpenAI 代理时修改此URL</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>功能设置</h2>
+      <div class="form-group">
+        <label for="modelType">AI 模型选择</label>
+        <select id="modelType">
+          <option value="preset">预设模型</option>
+          <option value="custom">自定义模型</option>
+        </select>
+      </div>
+      <div class="form-group" id="presetModelGroup">
+        <label for="presetModel">预设模型</label>
+        <select id="presetModel">
+          <option value="gpt-4o">GPT-4o</option>
+          <option value="gpt-4.1">GPT-4.1</option>
+          <option value="gpt-4o-mini">GPT-4o Mini</option>
+          <option value="gemini-2.5-pro">Gemini-2.5-pro</option>
+
+        </select>
+      </div>
+      <div class="form-group" id="customModelGroup" style="display: none;">
+        <label for="customModel">自定义模型名称</label>
+        <input type="text" id="customModel" placeholder="例如: gpt-4, claude-3-opus, qwen-plus 等">
+        <div class="help-text">
+          输入任何OpenAI兼容API支持的模型名称<br>
+          适用于：OpenAI、Claude、通义千问、文心一言、智谱GLM等第三方API
+        </div>
+        <div class="model-info">
+          <strong>常见模型示例：</strong><br>
+          • OpenAI: gpt-4, gpt-4-turbo, gpt-3.5-turbo<br>
+          • Claude: claude-3-haiku, claude-3-sonnet, claude-3-opus<br>
+          • 国产模型: qwen-plus, qwen-max, glm-4, ernie-4.0
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="maxTags">最大推荐标签数</label>
+        <select id="maxTags">
+          <option value="3">3个</option>
+          <option value="5" selected>5个</option>
+          <option value="8">8个</option>
+          <option value="10">10个</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="similarityThreshold">相似度阈值</label>
+        <select id="similarityThreshold">
+          <option value="0.7">70% (宽松)</option>
+          <option value="0.8" selected>80% (推荐)</option>
+          <option value="0.9">90% (严格)</option>
+        </select>
+      <div class="form-group">
+        <label for="tagInsertMode">标签插入方式</label>
+        <select id="tagInsertMode">
+          <option value="same_line" selected>与原文同一行尾部</option>
+          <option value="newline">换行后插入</option>
+        </select>
+        <div class="help-text">选择在笔记末尾直接追加，或先换行再插入标签</div>
+      </div>
+      <div class="form-group">
+        <label for="autoExitAfterInsert">插入标签后自动退出编辑</label>
+        <select id="autoExitAfterInsert">
+          <option value="false" selected>保持编辑状态（默认）</option>
+          <option value="true">自动退出编辑</option>
+        </select>
+        <div class="help-text">选择是否在插入标签后自动保存并返回阅读模式</div>
+      </div>
+
+
+        <div class="help-text">用于判断标签相似性的阈值，越高越严格</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <button class="btn btn-primary" id="saveBtn">保存设置</button>
+      <button class="btn btn-secondary" id="testBtn">测试连接</button>
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

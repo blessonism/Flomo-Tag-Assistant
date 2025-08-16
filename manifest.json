@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Flomo智能标签管理器",
+  "version": "1.0.0",
+  "description": "为flomo笔记提供智能标签推荐、冗余标签整合和批量标签操作功能",
+  
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  
+  "host_permissions": [
+    "*://flomoapp.com/*",
+    "*://*.flomoapp.com/*"
+  ],
+  
+  "background": {
+    "service_worker": "background/main.js"
+  },
+  
+  "content_scripts": [
+    {
+      "matches": ["*://flomoapp.com/*", "*://*.flomoapp.com/*"],
+      "js": [
+        "content/domManager.js",
+        "content/uiInjector.js", 
+        "content/main.js"
+      ],
+      "css": ["content/styles.css"],
+      "run_at": "document_end"
+    }
+  ],
+  
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Flomo智能标签管理器",
+    "default_icon": {
+      "16": "assets/icon16.png",
+      "32": "assets/icon32.png",
+      "48": "assets/icon48.png",
+      "128": "assets/icon128.png"
+    }
+  },
+  
+  "options_page": "options/options.html",
+  
+  "icons": {
+    "16": "assets/icon16.png",
+    "32": "assets/icon32.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  },
+  
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/*"],
+      "matches": ["*://flomoapp.com/*", "*://*.flomoapp.com/*"]
+    }
+  ],
+  
+  "minimum_chrome_version": "91"
+}

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API连接测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="password"] { 
+            width: 400px; 
+            padding: 8px; 
+            border: 1px solid #ddd; 
+            border-radius: 4px; 
+        }
+        button { 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+        }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        .result { 
+            margin-top: 20px; 
+            padding: 15px; 
+            border-radius: 4px; 
+            white-space: pre-wrap; 
+        }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .log { 
+            background: #f8f9fa; 
+            border: 1px solid #dee2e6; 
+            padding: 10px; 
+            margin-top: 10px; 
+            border-radius: 4px; 
+            font-family: monospace; 
+            font-size: 12px; 
+            max-height: 300px; 
+            overflow-y: auto; 
+        }
+    </style>
+</head>
+<body>
+    <h1>API连接测试工具</h1>
+    <p>这个工具可以帮助测试真实的API连接，验证密钥是否有效</p>
+    
+    <div class="form-group">
+        <label for="apiEndpoint">API端点：</label>
+        <input type="text" id="apiEndpoint" value="https://api.openai.com/v1" placeholder="https://api.openai.com/v1">
+    </div>
+    
+    <div class="form-group">
+        <label for="apiKey">API密钥：</label>
+        <input type="password" id="apiKey" placeholder="sk-...">
+    </div>
+    
+    <div class="form-group">
+        <label for="model">模型（可选）：</label>
+        <input type="text" id="model" value="gpt-4o" placeholder="gpt-4o">
+    </div>
+    
+    <button id="testBtn" onclick="testConnection()">测试连接</button>
+    
+    <div id="result"></div>
+    <div id="log" class="log" style="display: none;"></div>
+    
+    <script>
+        let logContent = '';
+        
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logContent += `[${timestamp}] ${message}\n`;
+            const logDiv = document.getElementById('log');
+            logDiv.textContent = logContent;
+            logDiv.style.display = 'block';
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function showResult(message, type) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.className = `result ${type}`;
+        }
+        
+        async function testConnection() {
+            const apiEndpoint = document.getElementById('apiEndpoint').value.trim();
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const model = document.getElementById('model').value.trim();
+            const testBtn = document.getElementById('testBtn');
+            
+            logContent = '';
+            
+            if (!apiEndpoint || !apiKey) {
+                showResult('请输入API端点和密钥', 'error');
+                return;
+            }
+            
+            testBtn.disabled = true;
+            testBtn.textContent = '测试中...';
+            showResult('正在测试连接...', 'info');
+            
+            log(`开始测试API连接`);
+            log(`端点: ${apiEndpoint}`);
+            log(`密钥: ${apiKey.substring(0, 7)}...`);
+            log(`模型: ${model || '未指定'}`);
+            
+            try {
+                // 构建测试URL
+                const testUrl = apiEndpoint.endsWith('/') ? 
+                    apiEndpoint + 'models' : 
+                    apiEndpoint + '/models';
+                
+                log(`请求URL: ${testUrl}`);
+                
+                // 发送测试请求
+                const response = await fetch(testUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    signal: AbortSignal.timeout(10000) // 10秒超时
+                });
+                
+                log(`响应状态: ${response.status} ${response.statusText}`);
+                log(`响应OK: ${response.ok}`);
+                
+                const responseHeaders = {};
+                response.headers.forEach((value, key) => {
+                    responseHeaders[key] = value;
+                });
+                log(`响应头: ${JSON.stringify(responseHeaders, null, 2)}`);
+                
+                if (!response.ok) {
+                    let errorData;
+                    try {
+                        errorData = await response.json();
+                        log(`错误数据: ${JSON.stringify(errorData, null, 2)}`);
+                    } catch (e) {
+                        log(`无法解析错误响应: ${e.message}`);
+                        errorData = {};
+                    }
+                    
+                    const errorMessage = `HTTP ${response.status}: ${errorData.error?.message || response.statusText}`;
+                    showResult(`连接失败: ${errorMessage}`, 'error');
+                    return;
+                }
+                
+                const data = await response.json();
+                log(`成功响应数据: ${JSON.stringify(data, null, 2)}`);
+                
+                // 检查是否有可用模型
+                const availableModels = data.data || [];
+                const modelExists = model ? 
+                    availableModels.some(m => m.id === model) : 
+                    availableModels.length > 0;
+                
+                log(`找到 ${availableModels.length} 个可用模型`);
+                if (model) {
+                    log(`模型 "${model}" ${modelExists ? '存在' : '不存在'}`);
+                }
+                
+                let resultMessage = `连接测试成功！\n发现 ${availableModels.length} 个可用模型`;
+                if (model && modelExists) {
+                    resultMessage += `\n模型 "${model}" 可用`;
+                } else if (model && !modelExists) {
+                    resultMessage += `\n警告: 模型 "${model}" 不存在`;
+                }
+                
+                showResult(resultMessage, 'success');
+                
+            } catch (error) {
+                log(`捕获到错误: ${error.name} - ${error.message}`);
+                log(`错误堆栈: ${error.stack}`);
+                
+                let errorMessage = error.message;
+                if (error.name === 'AbortError') {
+                    errorMessage = '连接超时，请检查网络或API端点';
+                } else if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                    errorMessage = '网络连接失败，请检查网络设置或API端点';
+                }
+                
+                showResult(`连接失败: ${errorMessage}`, 'error');
+            } finally {
+                testBtn.disabled = false;
+                testBtn.textContent = '测试连接';
+            }
+        }
+    </script>
+</body>
+</html>

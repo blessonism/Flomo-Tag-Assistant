@@ -1,0 +1,897 @@
+/**
+ * OpenAI API服务模块
+ * 处理与OpenAI API的交互，包括标签推荐和相似性分析
+ */
+
+// eslint-disable-next-line no-unused-vars
+class OpenAIService {
+  static DEFAULT_CONFIG = {
+    apiEndpoint: 'https://api.openai.com/v1',
+    model: 'gpt-4o',
+    maxTokens: 1000,
+    temperature: 0.3,
+    timeout: 60000
+  };
+
+  static rateLimiter = null;
+
+  /**
+   * 确保服务已初始化（惰性初始化）
+   */
+  static async ensureInitialized() {
+    if (!this.rateLimiter) {
+      try {
+        console.warn('[OpenAIService] rateLimiter 未初始化，正在惰性初始化...');
+        await this.initialize();
+      } catch (e) {
+        console.error('[OpenAIService] 惰性初始化失败:', e?.message);
+        throw e;
+      }
+    }
+  }
+
+
+  /**
+   * 初始化服务
+   */
+  static async initialize() {
+    const config = await StorageManager.getConfig();
+    this.rateLimiter = new APIRateLimiter(config.maxRequestsPerMinute || 20);
+    console.log('OpenAI服务已初始化');
+  }
+
+  /**
+   * 验证API密钥
+   */
+  static async validateApiKey(apiKey = null) {
+    try {
+      const key = apiKey || await StorageManager.getApiKey();
+      if (!key) {
+        throw new Error('API密钥未配置');
+      }
+
+      // 发送简单的测试请求
+      const response = await this.makeRequest('/models', {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      return response.ok;
+    } catch (error) {
+      console.error('API密钥验证失败:', error);
+      return false;
+    }
+  }
+
+  /**
+   * 测试API连接
+   */
+  static async testConnection(apiEndpoint, apiKey, model) {
+    try {
+      console.log('OpenAI服务开始测试连接:', {
+        endpoint: apiEndpoint,
+        hasApiKey: !!apiKey,
+        apiKeyStart: apiKey ? apiKey.substring(0, 7) + '...' : '无',
+        model: model
+      });
+
+      if (!apiEndpoint || !apiKey) {
+        throw new Error('API端点和密钥不能为空');
+      }
+
+      // 构建测试URL
+      const testUrl = apiEndpoint.endsWith('/') ?
+        apiEndpoint + 'models' :
+        apiEndpoint + '/models';
+
+      console.log('发送测试请求到:', testUrl);
+
+      // 发送测试请求
+      const response = await fetch(testUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        signal: AbortSignal.timeout(10000) // 10秒超时
+      });
+
+      console.log('收到API响应:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        headers: Object.fromEntries(response.headers.entries())
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('API返回错误:', {
+          status: response.status,
+          statusText: response.statusText,
+          errorData: errorData
+        });
+        throw new Error(`HTTP ${response.status}: ${errorData.error?.message || response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('API返回数据:', data);
+
+      // 一些兼容服务可能在 200 响应中返回 error 字段
+      if (data && data.error) {
+        const errMsg = data.error.message || data.error.code || '认证失败或接口返回错误';
+        throw new Error(errMsg);
+      }
+
+      // 检查是否有可用模型
+      const availableModels = Array.isArray(data.data) ? data.data : [];
+      const modelExists = model ?
+        availableModels.some(m => m.id === model) :
+        availableModels.length > 0;
+
+      const result = {
+        connected: true,
+        modelsCount: availableModels.length,
+        modelExists,
+        testedModel: model,
+        endpoint: apiEndpoint,
+        latency: response.headers.get('X-Response-Time') || 'N/A'
+      };
+
+      console.log('连接测试成功:', result);
+      return result;
+    } catch (error) {
+      console.error('连接测试失败:', {
+        error: error.message,
+        name: error.name,
+        stack: error.stack
+      });
+
+      if (error.name === 'AbortError') {
+        throw new Error('连接超时，请检查网络或API端点');
+      }
+      throw new Error(`连接失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 获取标签推荐
+   */
+  static async getTagRecommendations(noteContent, existingTags, options = {}) {
+    try {
+      const config = await StorageManager.getConfig();
+      const apiKey = await StorageManager.getApiKey();
+
+      if (!apiKey) {
+        throw new Error('请先配置OpenAI API密钥');
+      }
+
+      // 构建提示词
+      const prompt = this.buildTagRecommendationPrompt(noteContent, existingTags, options);
+
+      // 调用OpenAI API
+      await this.ensureInitialized();
+      const response = await this.rateLimiter.throttledRequest(async () => {
+        return await this.callChatCompletion(prompt, {
+          model: config.model || this.DEFAULT_CONFIG.model,
+          maxTokens: 500,
+          temperature: 0.3
+        });
+      });
+
+      // 解析响应
+      const recommendations = this.parseTagRecommendations(response, existingTags);
+
+      // 记录使用统计
+      await StorageManager.recordUsage('tag_recommendations', {
+        noteLength: noteContent.length,
+        existingTagsCount: existingTags.length,
+        recommendationsCount: recommendations.length
+      });
+
+      return recommendations;
+    } catch (error) {
+      throw new Error(`获取标签推荐失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 分析标签相似性
+   */
+  static async analyzeTagSimilarity(tags, options = {}) {
+    try {
+      const apiKey = await StorageManager.getApiKey();
+      if (!apiKey) {
+        throw new Error('请先配置OpenAI API密钥');
+      }
+
+      // 分批处理大量标签
+      const batchSize = 50;
+      const batches = this.chunkArray(tags, batchSize);
+      const allSimilarGroups = [];
+
+      for (const batch of batches) {
+        const prompt = this.buildSimilarityAnalysisPrompt(batch, options);
+
+        await this.ensureInitialized();
+        const response = await this.rateLimiter.throttledRequest(async () => {
+          return await this.callChatCompletion(prompt, {
+            maxTokens: 800,
+            temperature: 0.1 // 更低的温度确保一致性
+          });
+        });
+
+        const similarGroups = this.parseSimilarityAnalysis(response);
+        allSimilarGroups.push(...similarGroups);
+      }
+
+      // 记录使用统计
+      await StorageManager.recordUsage('similarity_analysis', {
+        tagsCount: tags.length,
+        batchesCount: batches.length,
+        similarGroupsFound: allSimilarGroups.length
+      });
+
+      return allSimilarGroups;
+    } catch (error) {
+      throw new Error(`标签相似性分析失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 构建标签推荐提示词
+   */
+  static buildTagRecommendationPrompt(noteContent, existingTags, options) {
+    const inLibCount = options.inLibraryCount || 3;
+    const outLibCount = options.outLibraryCount || 3;
+    const confidenceThreshold = options.confidenceThreshold || 0.7;
+
+    return `你是一个专业的标签推荐助手。请分析下面的笔记内容，并输出两类推荐：
+- inLibrary: 从“现有标签列表”中选择，数量 ${inLibCount}
+- outOfLibrary: 不在现有列表中的新标签建议，数量 ${outLibCount}
+
+笔记内容：
+"""
+${noteContent}
+"""
+
+现有标签列表：
+${existingTags.map(tag => `- ${tag}`).join('\n')}
+
+要求：
+1. inLibrary 只能从现有列表中选择；outOfLibrary 不能与现有列表重复
+2. 每个项提供 { tag, confidence, reason }，confidence 范围 0.0-1.0
+3. 优先输出 confidence ≥ ${confidenceThreshold} 的项；按 confidence 从高到低排序
+4. 如果高置信条目不足，则用次优项补足数量
+5. 仅返回 JSON，不要多余文本
+
+返回 JSON 模板：
+{
+  "inLibrary": [
+    { "tag": "现有标签", "confidence": 0.92, "reason": "理由" }
+  ],
+  "outOfLibrary": [
+    { "tag": "新标签", "confidence": 0.88, "reason": "理由" }
+  ]
+}`;
+
+  }
+
+
+
+  /**
+   * 构建相似性分析提示词
+   */
+  static buildSimilarityAnalysisPrompt(tags, options) {
+    const similarityThreshold = options.threshold || 0.8;
+
+    return `作为标签管理专家，请分析以下标签列表，找出语义相似、重复或具有层级关系的标签组。
+
+标签列表：
+${tags.map(tag => `- ${tag}`).join('\n')}
+
+请识别以下类型的相似标签组：
+1. 同义词或近义词（如："工作"和"职场"）
+2. 单复数形式（如："技术"和"技术们"）
+3. 中英文混用（如："AI"和"人工智能"）
+4. 层级关系（如："编程"和"JavaScript编程"）
+5. 拼写变体或缩写（如："ML"和"机器学习"）
+
+要求：
+1. 只有相似度高于${similarityThreshold}的标签才归为一组
+2. 每组至少包含2个标签
+3. 为每组提供相似度分数和合并建议
+4. 说明相似的原因和建议的处理方式
+
+请以以下JSON格式返回结果：
+{
+  "similarGroups": [
+    {
+      "tags": ["标签1", "标签2", "标签3"],
+      "similarity": 0.9,
+      "reason": "相似原因",
+      "suggestedAction": "merge|hierarchy|keep"
+    }
+  ]
+}`;
+
+  }
+
+  /**
+   * 构建标签体系审计提示词
+   */
+  static buildTagAuditPrompt(tags, tagStats = [], options = {}) {
+    const topN = options.topN || 80;
+    const trimmedTags = Array.isArray(tags) ? tags : [];
+    const statsLines = Array.isArray(tagStats) && tagStats.length > 0
+      ? tagStats.slice(0, topN).map(t => `- ${t.name}: ${t.count}`).join('\n')
+      : '（无计数，仅基于名称分析）';
+
+    return `你是资深的信息架构师与知识管理顾问。请对以下用户标签体系进行全面审计，并用严格的 JSON 输出结果。
+
+标签清单（去重后，最多展示500个）：
+${trimmedTags.map(t => `- ${t}`).join('\n')}
+
+热门标签及使用次数（最多 ${topN} 个）：
+${statsLines}
+
+请输出以下结构（只输出 JSON，不要任何解释文字）：
+{
+  "overview": {
+    "totalTags": number,
+    "themes": string[],
+    "notes": string[]
+  },
+  "clusters": [
+    {"name": string, "theme": string, "tags": string[], "rationale": string}
+  ],
+  "mergeSuggestions": [
+    {"tags": string[], "primaryTag": string, "reason": string}
+  ],
+  "hierarchySuggestions": [
+    {"parent": string, "children": string[], "rationale": string}
+  ],
+  "renameSuggestions": [
+    {"from": string, "to": string, "reason": string}
+  ],
+  "pruneSuggestions": [
+    {"tag": string, "reason": string}
+  ]
+}
+`;
+  }
+
+
+  /**
+   * 解析标签体系审计响应
+   */
+  static parseTagAuditResponse(responseText) {
+    try {
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('响应中未找到有效的JSON');
+      const data = JSON.parse(jsonMatch[0]);
+
+      // 轻度校验
+      const ensureArray = (v) => Array.isArray(v) ? v : [];
+      data.overview = data.overview || {};
+      data.overview.totalTags = typeof data.overview.totalTags === 'number' ? data.overview.totalTags : 0;
+      data.overview.themes = ensureArray(data.overview.themes);
+      data.overview.notes = ensureArray(data.overview.notes);
+      data.clusters = ensureArray(data.clusters);
+      data.mergeSuggestions = ensureArray(data.mergeSuggestions);
+      data.hierarchySuggestions = ensureArray(data.hierarchySuggestions);
+      data.renameSuggestions = ensureArray(data.renameSuggestions);
+      data.pruneSuggestions = ensureArray(data.pruneSuggestions);
+
+      return data;
+    } catch (e) {
+      console.error('解析标签审计响应失败:', e, responseText);
+      return {
+        overview: { totalTags: 0, themes: [], notes: ['解析失败'] },
+        clusters: [],
+        mergeSuggestions: [],
+        hierarchySuggestions: [],
+        renameSuggestions: [],
+        pruneSuggestions: []
+      };
+    }
+  }
+
+  /**
+   * 获取 AI 标签体系审计
+   */
+  static async getTagAuditAnalysis(tags, tagStats = [], options = {}) {
+    const config = await StorageManager.getConfig();
+    const apiKey = await StorageManager.getApiKey();
+    if (!apiKey) throw new Error('请先配置OpenAI API密钥');
+
+    const prompt = this.buildTagAuditPrompt(tags, tagStats, options);
+    const response = await this.callChatCompletion(prompt, {
+      model: config.model || this.DEFAULT_CONFIG.model,
+      maxTokens: options.maxTokens || 4096,
+      temperature: options.temperature || 0.25
+    });
+
+    return this.parseTagAuditResponse(response);
+
+  }
+
+
+  static async callChatCompletion(prompt, options = {}) {
+    const config = await StorageManager.getConfig();
+    const apiKey = await StorageManager.getApiKey();
+
+    console.log('=== API调用开始 ===');
+    console.log('配置信息:', {
+      hasConfig: !!config,
+      hasApiKey: !!apiKey,
+      apiKeyLength: apiKey ? apiKey.length : 0,
+      apiKeyStart: apiKey ? apiKey.substring(0, 7) + '...' : '无',
+      endpoint: config.apiEndpoint || this.DEFAULT_CONFIG.apiEndpoint,
+      model: options.model || config.model || this.DEFAULT_CONFIG.model
+    });
+
+    if (!apiKey) {
+      console.error('❌ API密钥未找到');
+      throw new Error('API密钥未配置，请在扩展设置中配置OpenAI API密钥');
+    }
+
+    if (!config.apiEndpoint && !this.DEFAULT_CONFIG.apiEndpoint) {
+      console.error('❌ API端点未配置');
+      throw new Error('API端点未配置');
+    }
+
+    const requestBody = {
+      model: options.model || config.model || this.DEFAULT_CONFIG.model,
+      messages: [
+        {
+          role: 'system',
+          content: '你是一个专业的笔记标签管理助手，精通中文内容分析和标签推荐。'
+        },
+        {
+          role: 'user',
+          content: prompt
+        }
+      ],
+      max_tokens: options.maxTokens || this.DEFAULT_CONFIG.maxTokens,
+      temperature: options.temperature || this.DEFAULT_CONFIG.temperature,
+      top_p: 1,
+      frequency_penalty: 0,
+      presence_penalty: 0
+    };
+
+    const response = await this.makeRequest('/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    });
+
+    console.log('Chat completions响应:', {
+      ok: response.ok,
+      status: response.status,
+      statusText: response.statusText
+    });
+
+    if (!response.ok) {
+      let errorData;
+      try {
+        errorData = await response.json();
+        console.error('API错误响应:', errorData);
+      } catch (parseError) {
+        console.error('无法解析错误响应:', parseError);
+        errorData = {};
+      }
+
+      const errorMessage = `API调用失败: ${response.status} ${errorData.error?.message || response.statusText}`;
+      console.error('抛出错误:', errorMessage);
+      throw new Error(errorMessage);
+    }
+
+    const data = await response.json();
+
+    if (!data.choices || data.choices.length === 0) {
+      throw new Error('API返回数据格式错误');
+    }
+
+    return data.choices[0].message.content;
+  }
+
+  /**
+   * 发起HTTP请求
+   */
+  static async makeRequest(endpoint, options = {}) {
+    const config = await StorageManager.getConfig();
+    const url = (config.apiEndpoint || this.DEFAULT_CONFIG.apiEndpoint) + endpoint;
+
+    console.log('发起API请求:', {
+      url,
+      method: options.method || 'GET',
+      hasBody: !!options.body,
+      headers: options.headers ? Object.keys(options.headers) : []
+    });
+
+    const requestOptions = {
+      ...options,
+      signal: AbortSignal.timeout(config.timeout || this.DEFAULT_CONFIG.timeout)
+    };
+
+    try {
+      const response = await fetch(url, requestOptions);
+
+      console.log('API响应状态:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        headers: Object.fromEntries(response.headers.entries())
+      });
+
+      return response;
+    } catch (error) {
+      console.error('API请求失败:', {
+        error: error.message,
+        name: error.name,
+        url,
+        options: requestOptions
+      });
+
+      if (error.name === 'AbortError') {
+        throw new Error('请求超时，请检查网络连接');
+      }
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        throw new Error('网络连接失败，请检查网络设置或API端点');
+      }
+      throw new Error(`网络请求失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 解析标签推荐响应（支持分级：inLibrary/outOfLibrary）
+   */
+  static parseTagRecommendations(responseText, existingTags = []) {
+    const clampConf = (v) => (typeof v === 'number' && !isNaN(v)) ? Math.max(0, Math.min(1, v)) : 0.5;
+    const stdItem = (rec) => ({
+      tag: (rec && typeof rec.tag === 'string') ? rec.tag.trim() : '',
+      confidence: clampConf(rec?.confidence),
+      reason: (rec && rec.reason) ? rec.reason : '语义匹配'
+    });
+
+    try {
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('响应中未找到有效的JSON格式');
+      const data = JSON.parse(jsonMatch[0]);
+
+      // 形态 A：分级返回
+      if (Array.isArray(data.inLibrary) || Array.isArray(data.outOfLibrary)) {
+        const inLib = Array.isArray(data.inLibrary) ? data.inLibrary.map(stdItem).filter(x => x.tag) : [];
+        const outLibRaw = Array.isArray(data.outOfLibrary) ? data.outOfLibrary.map(stdItem).filter(x => x.tag) : [];
+        // outOfLibrary 需要去掉现有标签中的重复
+        const existingSet = new Set(existingTags || []);
+        const outLib = outLibRaw.filter(x => !existingSet.has(x.tag));
+        // 排序
+        inLib.sort((a,b) => b.confidence - a.confidence);
+        outLib.sort((a,b) => b.confidence - a.confidence);
+        return { inLibrary: inLib, outOfLibrary: outLib };
+      }
+
+      // 形态 B：旧格式（单 recommendations 数组）
+      if (!Array.isArray(data.recommendations)) throw new Error('响应格式错误');
+      const items = data.recommendations.map(stdItem).filter(x => x.tag).sort((a,b)=>b.confidence-a.confidence);
+      const set = new Set(existingTags || []);
+      return {
+        inLibrary: items.filter(x => set.has(x.tag)),
+        outOfLibrary: items.filter(x => !set.has(x.tag))
+      };
+    } catch (error) {
+      console.error('解析推荐响应失败:', error, '原始响应:', responseText);
+      // 降级：从文本中抽取若干标签，尽力分桶
+      const fallback = this.fallbackParseRecommendations(responseText, existingTags);
+      const set = new Set(existingTags || []);
+      return {
+        inLibrary: fallback.filter(x => set.has(x.tag)).slice(0, 3),
+        outOfLibrary: fallback.filter(x => !set.has(x.tag)).slice(0, 3)
+      };
+    }
+  }
+
+  /**
+   * 从用户现有标签中智能选择补充推荐
+   */
+  static selectSupplementaryTags(existingTags, excludeTags, count) {
+    if (!existingTags || existingTags.length === 0) {
+      return [];
+    }
+
+    // 过滤掉已使用的标签
+    const availableTags = existingTags.filter(tag =>
+      tag && typeof tag === 'string' && !excludeTags.includes(tag)
+    );
+
+    if (availableTags.length === 0) {
+      return [];
+    }
+
+    // 简单策略：优先选择较短的标签（通常是更通用的标签）
+    const sortedTags = availableTags.sort((a, b) => {
+      // 先按长度排序，短的优先
+      if (a.length !== b.length) {
+        return a.length - b.length;
+      }
+      // 长度相同按字母排序
+      return a.localeCompare(b);
+    });
+
+    const selectedTags = [];
+    const commonTags = ['工作', '生活', '学习', '思考', '记录', '笔记', '总结', '计划'];
+
+    // 优先选择常用标签
+    for (const commonTag of commonTags) {
+      if (selectedTags.length >= count) break;
+      if (sortedTags.includes(commonTag)) {
+        selectedTags.push({
+          tag: commonTag,
+          confidence: 0.4, // 给一个较低但合理的置信度
+          reason: '常用标签补充'
+        });
+      }
+    }
+
+    // 如果常用标签不足，从其他标签中选择
+    for (const tag of sortedTags) {
+      if (selectedTags.length >= count) break;
+      if (!selectedTags.some(st => st.tag === tag)) {
+        selectedTags.push({
+          tag: tag,
+          confidence: 0.3,
+          reason: '用户标签补充'
+        });
+      }
+    }
+
+    return selectedTags.slice(0, count);
+  }
+
+  /**
+   * 降级解析标签推荐
+   */
+  static fallbackParseRecommendations(responseText, existingTags = []) {
+    const recommendations = [];
+    const seenTags = new Set();
+
+    // 使用正则表达式匹配可能的标签模式
+    const patterns = [
+      // JSON格式中的标签
+      /"tag"\s*:\s*["""]([^"""]+)["""].*?"confidence"\s*:\s*(\d+(?:\.\d+)?)/g,
+      // 带引号和置信度的标签
+      /["""]([^"""]+)["""].*?(\d+(?:\.\d+)?)/g,
+      // 列表项格式: - 标签 (置信度)
+      /[-*•]\s*([^(\n]+)\s*\(([^)]+)\)/g,
+      // 标签: 置信度格式
+      /(\w+)\s*[:：]\s*(\d+(?:\.\d+)?)/g,
+      // 中文标签匹配
+      /[-*•]\s*([\u4e00-\u9fa5]+)\s*(\d+(?:\.\d+)?)?/g
+    ];
+
+    for (const pattern of patterns) {
+      let match;
+      pattern.lastIndex = 0; // 重置正则表达式状态
+      while ((match = pattern.exec(responseText)) !== null) {
+        const tag = match[1].trim();
+        const confidenceStr = match[2] || '0.3';
+        const confidence = parseFloat(confidenceStr) || 0.3;
+
+        // 只保留用户现有标签中存在的标签
+        if (tag.length > 0 && tag.length < 50 && !seenTags.has(tag) &&
+            (existingTags.length === 0 || existingTags.includes(tag))) {
+          seenTags.add(tag);
+          recommendations.push({
+            tag,
+            confidence: confidence > 1 ? confidence / 100 : confidence,
+            reason: '模式匹配'
+          });
+        }
+
+        // 限制解析数量避免无限循环
+        if (recommendations.length >= 10) break;
+      }
+    }
+
+    return recommendations
+      .sort((a, b) => b.confidence - a.confidence)
+      .slice(0, 5);
+  }
+
+  /**
+   * 解析相似性分析响应
+   */
+  static parseSimilarityAnalysis(responseText) {
+    try {
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('响应中未找到有效的JSON格式');
+      }
+
+      const data = JSON.parse(jsonMatch[0]);
+
+      if (!data.similarGroups || !Array.isArray(data.similarGroups)) {
+        throw new Error('响应格式错误：缺少similarGroups数组');
+      }
+
+      // 验证和清理相似组结果
+      const validGroups = data.similarGroups
+        .filter(group =>
+          group.tags &&
+          Array.isArray(group.tags) &&
+          group.tags.length >= 2 &&
+          typeof group.similarity === 'number'
+        )
+        .map(group => ({
+          tags: group.tags.map(tag => tag.trim()),
+          similarity: Math.max(0, Math.min(1, group.similarity)),
+          reason: group.reason || '语义相似',
+          suggestedAction: group.suggestedAction || 'merge',
+          primaryTag: group.primaryTag || group.tags[0]
+        }))
+        .sort((a, b) => b.similarity - a.similarity);
+
+      return validGroups;
+    } catch (error) {
+      console.error('解析相似性分析响应失败:', error, '原始响应:', responseText);
+      return [];
+    }
+  }
+
+  /**
+   * 数组分块工具
+   */
+  static chunkArray(array, chunkSize) {
+    const chunks = [];
+    for (let i = 0; i < array.length; i += chunkSize) {
+      chunks.push(array.slice(i, i + chunkSize));
+    }
+    return chunks;
+  }
+
+  /**
+   * 获取使用统计
+   */
+  static async getUsageStatistics() {
+    const stats = await StorageManager.getUsageStats();
+    const today = new Date().toISOString().split('T')[0];
+
+    return {
+      today: stats[today] || {},
+      total: this.calculateTotalUsage(stats),
+      lastWeek: this.calculateWeekUsage(stats)
+    };
+  }
+
+  /**
+   * 计算总使用量
+   */
+  static calculateTotalUsage(stats) {
+    const total = { tag_recommendations: 0, similarity_analysis: 0 };
+
+    Object.values(stats).forEach(dayStats => {
+      if (typeof dayStats === 'object' && !dayStats._details) {
+        total.tag_recommendations += dayStats.tag_recommendations || 0;
+        total.similarity_analysis += dayStats.similarity_analysis || 0;
+      }
+    });
+
+    return total;
+  }
+
+  /**
+   * 计算最近一周使用量
+   */
+  static calculateWeekUsage(stats) {
+    const weekTotal = { tag_recommendations: 0, similarity_analysis: 0 };
+    const now = new Date();
+
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+      const dateStr = date.toISOString().split('T')[0];
+      const dayStats = stats[dateStr];
+
+      if (dayStats && typeof dayStats === 'object' && !dayStats._details) {
+        weekTotal.tag_recommendations += dayStats.tag_recommendations || 0;
+        weekTotal.similarity_analysis += dayStats.similarity_analysis || 0;
+      }
+    }
+
+    return weekTotal;
+  }
+
+  /**
+   * 估算API成本
+   */
+  static estimateApiCost(usage) {
+    const pricePerToken = 0.0015 / 1000; // 每1000个token的价格
+    const avgTokensPerRequest = 800; // 估算每次请求的token数
+
+    const totalRequests = (usage.tag_recommendations || 0) + (usage.similarity_analysis || 0);
+    const estimatedTokens = totalRequests * avgTokensPerRequest;
+    const estimatedCost = estimatedTokens * pricePerToken;
+
+    return {
+      totalRequests,
+      estimatedTokens,
+      estimatedCostUSD: Math.round(estimatedCost * 100) / 100,
+      estimatedCostCNY: Math.round(estimatedCost * 7.2 * 100) / 100 // 假设汇率7.2
+    };
+  }
+}
+
+/**
+ * API速率限制器
+ */
+class APIRateLimiter {
+  constructor(maxRequestsPerMinute = 20) {
+    this.requests = [];
+    this.maxRequests = maxRequestsPerMinute;
+  }
+
+  /**
+   * 限流的请求执行
+   */
+  async throttledRequest(requestFn) {
+    await this.waitForSlot();
+    this.requests.push(Date.now());
+
+    try {
+      return await requestFn();
+    } catch (error) {
+      // 如果是速率限制错误，增加等待时间
+      if (error.message.includes('429') || error.message.includes('rate limit')) {
+        console.warn('API速率限制，等待60秒后重试...');
+        await new Promise(resolve => setTimeout(resolve, 60000));
+        return await this.throttledRequest(requestFn);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * 等待可用槽位
+   */
+  async waitForSlot() {
+    const now = Date.now();
+
+    // 清理60秒前的请求记录
+    this.requests = this.requests.filter(time => now - time < 60000);
+
+    if (this.requests.length >= this.maxRequests) {
+      const oldestRequest = this.requests[0];
+      const waitTime = 60000 - (now - oldestRequest) + 100; // 额外100ms缓冲
+
+      if (waitTime > 0) {
+        console.log(`API速率限制，等待 ${Math.ceil(waitTime / 1000)} 秒...`);
+        await new Promise(resolve => setTimeout(resolve, waitTime));
+      }
+    }
+  }
+
+  /**
+   * 获取当前速率状态
+   */
+  getRateStatus() {
+    const now = Date.now();
+    this.requests = this.requests.filter(time => now - time < 60000);
+
+    return {
+      currentRequests: this.requests.length,
+      maxRequests: this.maxRequests,
+      available: this.maxRequests - this.requests.length,
+      resetTime: this.requests.length > 0 ?
+        new Date(this.requests[0] + 60000).toISOString() : null
+    };
+  }
+}
+
+// 延迟初始化到 BackgroundManager.handleStartup/handleInstalled 之后，避免阻塞 onMessage 挂载
+console.log('OpenAIService 模块已加载（延迟初始化）');
