@@ -635,6 +635,16 @@ class DOMManager { // eslint-disable-line no-unused-vars
       // 触发保存
       await this.triggerSave(noteElement);
 
+      // 若配置允许，尝试退出编辑态
+      try {
+        const cfgResp = await chrome.runtime.sendMessage({ type: 'GET_CONFIG' });
+        const cfg = cfgResp?.data || cfgResp || {};
+        const autoExit = cfg.autoExitAfterInsert !== false; // 默认 true
+        if (autoExit) {
+          await this.ensureExitEditMode(noteElement, inputElement, 1800);
+        }
+      } catch(_) { /* noop */ }
+
       console.log('标签添加成功');
       return true;
     } catch (error) {
@@ -678,13 +688,25 @@ static async ensureEditMode(noteElement, timeout = 5000) {
 
   const container = noteElement.closest('[data-slug], .memo.normal, .memo, .memo-item, .note-item, .card-memo, .memo-card') || noteElement;
   const triggerSelectors = [
-    // 首选明确的“编辑”控件
     '.edit-button', '.edit-icon', '[data-action="edit"]', 'button[title*="编辑"]',
-    // 安全的内容区域：只对这些区域进行双击，避免触发“相关笔记”等弹层
     '.display', '.mainContent', '.content.copy-allowed', '.richText', '.editor-content'
   ];
 
+  const closeOtherEditors = () => {
+    const allEditors = document.querySelectorAll('[contenteditable="true"], .ProseMirror, div[role="textbox"], textarea');
+    allEditors.forEach(ed => {
+      if (!container.contains(ed)) {
+        try {
+          ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+          ed.blur();
+        } catch(_) { /* noop */ }
+      }
+    });
+  };
+
   const tryActivate = () => {
+    // 先单击目标容器，抢占焦点
+    container.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     container.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
     triggerSelectors.forEach(sel => {
       container.querySelectorAll(sel).forEach(el => {
@@ -693,18 +715,17 @@ static async ensureEditMode(noteElement, timeout = 5000) {
       });
     });
   };
-  // 若误打开弹层，尝试关闭
+
   const closeOverlays = () => {
     document.querySelectorAll('.el-popover[aria-hidden="false"], .tools-popover, .el-dialog__wrapper').forEach(pop => {
-      // 发送 ESC 关闭
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
       if (pop.style) pop.style.display = 'none';
     });
   };
 
-
   const start = Date.now();
   while (Date.now() - start < timeout) {
+    closeOtherEditors();
     tryActivate();
     await new Promise(r => setTimeout(r, 180));
     closeOverlays();
@@ -783,15 +804,10 @@ static async ensureEditMode(noteElement, timeout = 5000) {
     try {
       const cfgResp = await chrome.runtime.sendMessage({ type: 'GET_CONFIG' });
       const cfg = cfgResp?.data || cfgResp || {};
-      const autoExit = !!cfg.autoExitAfterInsert;
+      const autoExit = cfg.autoExitAfterInsert !== false; // 默认 true，除非显式为 false
       await this.triggerSave(noteElement);
       if (autoExit) {
-        // 额外尝试发送 ESC 以确保退出编辑体
-        const inputEl = inputElement;
-        if (inputEl) {
-          inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
-          inputEl.blur();
-        }
+        await this.ensureExitEditMode(noteElement, inputElement, 2200);
       }
     } catch(_e) {
       // 兜底也至少触发保存
@@ -823,6 +839,51 @@ static async ensureEditMode(noteElement, timeout = 5000) {
   }
 
   /**
+   * 确保退出编辑模式：等待保存完成后，若仍处于编辑态则发送 ESC 与 blur
+   */
+  static async ensureExitEditMode(noteElement, editorEl = null, timeout = 1800) {
+    const container = noteElement.closest('[data-slug], .memo.normal, .memo, .memo-item, .note-item, .card-memo, .memo-card') || noteElement;
+    const start = Date.now();
+    const isEditing = () => {
+      const ae = document.activeElement;
+      const inEditor = !!(ae && container.contains(ae) && (ae.isContentEditable || ae.matches('textarea,input,div[contenteditable="true"],.ProseMirror')));
+      const hasEditingClass = container.classList.contains('editing') || noteElement.classList.contains('editing');
+      const saveVisible = !!container.querySelector('.saveBtn, .save-button, .confirm-button, [data-action="save"], button[title*="保存"], button[title*="确认"]');
+      return inEditor || hasEditingClass || saveVisible;
+    };
+
+    // 等待保存与UI回落
+    while (Date.now() - start < timeout) {
+      await new Promise(r => setTimeout(r, 140));
+      if (!isEditing()) return true;
+    }
+
+    // 仍在编辑：尝试多通道退出
+    try {
+      const ed = editorEl || this.findEditorElement(noteElement);
+      // 1) 全局与定向 ESC
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      if (ed) ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      await new Promise(r => setTimeout(r, 80));
+      // 2) blur 焦点
+      if (ed) ed.blur();
+      // 3) 点击阅读区域/外部
+      const display = container.querySelector('.display, .mainContent, .content.copy-allowed, .richText');
+      (display || document.body).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      // 4) 尝试点击“完成/关闭/收起”类按钮
+      const texts = ['完成', '关闭', '收起', 'Done', '完成编辑', '退出编辑'];
+      const btn = Array.from(container.querySelectorAll('button, .btn, .el-button')).find(el => {
+        const t = (el.textContent || '').trim();
+        return t && texts.some(x => t.includes(x));
+      });
+      if (btn && typeof btn.click === 'function') btn.click();
+    } catch(_e) { /* noop */ }
+
+    // 最后确认
+    await new Promise(r => setTimeout(r, 200));
+    return !isEditing();
+  }
+  /**
    * 触发保存操作
    */
   static async triggerSave(noteElement) {
@@ -845,18 +906,30 @@ static async ensureEditMode(noteElement, timeout = 5000) {
     if (saveButton) {
       saveButton.click();
     } else {
-      // 尝试 Ctrl/Cmd+Enter 常见的保存提交
+      // flomo 使用 Shift+Enter 保存；同时保留常见提交快捷键做兜底
       const inputElement = noteElement.querySelector('textarea') ||
-                           noteElement.querySelector('[contenteditable="true"]');
-      if (inputElement) {
-        inputElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
-        inputElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, ctrlKey: true, bubbles: true }));
-        inputElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, metaKey: true, bubbles: true }));
-      }
+                           noteElement.querySelector('[contenteditable="true"]') ||
+                           this.findEditorElement(noteElement);
+      const targets = [inputElement, document].filter(Boolean);
+      const fire = async (base) => {
+        for (const t of targets) {
+          try {
+            t.dispatchEvent(new KeyboardEvent('keydown', base));
+            t.dispatchEvent(new KeyboardEvent('keypress', base));
+            await new Promise(r => setTimeout(r, 16));
+            t.dispatchEvent(new KeyboardEvent('keyup', base));
+          } catch(_) { /* noop */ }
+        }
+      };
+      const common = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, charCode: 13, bubbles: true, cancelable: true, composed: true };
+      await fire({ ...common, shiftKey: true });      // 主要：Shift+Enter
+      await fire({ ...common, ctrlKey: true });       // 兜底：Ctrl+Enter
+      await fire({ ...common, metaKey: true });       // 兜底：Cmd+Enter
+      if (inputElement) inputElement.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    // 等待保存完成
-    await new Promise(resolve => setTimeout(resolve, 600));
+    // 等待保存完成/状态回落
+    await new Promise(resolve => setTimeout(resolve, 800));
   }
 
   /**

@@ -513,14 +513,18 @@ class UIInjector { // eslint-disable-line no-unused-vars
         color: #333;
       }
 
-      /* AI Audit Report (Apple-like) */
-      .ai-audit-report { background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.08); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.12); padding: 12px; margin-top: 10px; backdrop-filter: saturate(180%) blur(20px); }
+      /* AI Audit Report (Apple-like, light-touch) */
+      .ai-audit-report { background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.08); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.12); padding: 12px; margin-top: 10px; backdrop-filter: saturate(180%) blur(20px); font-size: 13px; }
       @media (prefers-color-scheme: dark) {
         .ai-audit-report { background: rgba(28,28,30,.72); border-color: rgba(255,255,255,.08); box-shadow: 0 12px 36px rgba(0,0,0,.45); }
       }
       .ai-header { display:flex; align-items:center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
       .ai-title { display:flex; align-items:center; gap: 8px; font-weight:700; font-size: 14px; color:#111; }
-      .ai-chip { background: var(--accent); color: var(--accent-ink); padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; box-shadow: 0 2px 8px rgba(48,207,121,.35); }
+      .ai-group { padding-left: 10px; border-radius: 4px; }
+      .ai-tag.primary { color: var(--accent); border: 1px solid rgba(48,207,121,.35); background: rgba(48,207,121,.08); }
+      .ai-mini-bar { display:inline-block; vertical-align: middle; width: 86px; height: 4px; border-radius: 999px; background: linear-gradient(90deg, #B8F2D0 0%, #30CF79 100%); opacity: .9; margin-left: 6px; }
+      .ai-mini-pct { color: #0b6e45; font-size: 12px; margin-left: 4px; opacity: .9; }
+      .ai-chip { background: var(--accent); color: var(--accent-ink); padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 12px; box-shadow: 0 2px 8px rgba(48,207,121,.35); }
       .ai-badges { display:flex; align-items:center; gap: 6px; flex-wrap: wrap; }
       .ai-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:12px; background: rgba(60,60,67,.08); color:#111; border:1px solid rgba(0,0,0,.06); }
       .ai-badge.positive { background: rgba(48,207,121,.12); color:#0b6e45; border-color: rgba(48,207,121,.24); }
@@ -534,6 +538,18 @@ class UIInjector { // eslint-disable-line no-unused-vars
       .ai-tag { display:inline-block; padding: 2px 6px; border-radius: 8px; background:#f0f2f4; margin-right:4px; }
       @media (prefers-color-scheme: dark) {
         .ai-title { color:#eaeaea; }
+        .ai-hier { margin: 6px 0; }
+        .ai-hier .parent { font-weight: 600; }
+        .ai-hier .children { margin-top: 4px; margin-left: 8px; display:flex; flex-direction: column; gap: 4px; }
+        .ai-hier .frag { color:#666; }
+        .ai-hier .frag.sep { opacity:.6; padding: 0 4px; }
+        .ai-hier .path { color:#333; }
+        .ai-hier .path .last { color:#111; font-weight:600; }
+        @media (prefers-color-scheme: dark) {
+          .ai-hier .frag { color:#aaa; }
+          .ai-hier .path { color:#ddd; }
+          .ai-hier .path .last { color:#fff; }
+        }
         .ai-badge { color:#eaeaea; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
         .ai-section { border-top-color: rgba(255,255,255,.08); }
         .ai-section details { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
@@ -558,8 +574,8 @@ class UIInjector { // eslint-disable-line no-unused-vars
       .queue-stats { font-size:12px; color:#555; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
       .queue-stats .sep { opacity: .6; }
       .queue-actions { display:flex; gap:6px; }
-      .flomo-button.btn-compact { padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(48,207,121,.25); }
-      .flomo-button.secondary.btn-compact { background: rgba(60,60,67,.08); color: #111; }
+      .flomo-button.btn-compact { padding: 6px 10px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+      .flomo-button.secondary.btn-compact { background: rgba(60,60,67,.08); color: #111; box-shadow: 0 1px 4px rgba(0,0,0,.10); }
       /* Health tone mapping (softer) */
       .health-good { color: #2aa567; }
       .health-medium { color: #f5a623; }
@@ -1489,10 +1505,7 @@ class UIInjector { // eslint-disable-line no-unused-vars
       // 小屏 1 列，大屏 2 列
       try {
         const grid = document.querySelector('.analyze-grid');
-        if (grid) {
-          const cols = window.innerWidth >= 1280 ? 2 : 1;
-          grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
-        }
+        if (grid) { grid.style.gridTemplateColumns = '1fr'; }
       } catch (e) { /* noop */ }
 
       let clusters = []; let healthInfo = null;
@@ -1553,7 +1566,7 @@ class UIInjector { // eslint-disable-line no-unused-vars
             <div class="cluster-head">
               <div class="cluster-title">簇 #${i+1} · ${grp.center} · ${grp.items.length} 项</div>
               <div class="cluster-actions">
-                <button class="govern-enqueue-merge flomo-button secondary btn-compact" data-center="${grp.center}" ${ (Array.isArray(grp.items) && grp.items.length>1) ? '' : 'disabled title="仅一个标签，无法合并"' }>建议合并</button>
+                <button class="govern-enqueue-merge flomo-button secondary btn-compact" data-center="${grp.center}" ${ (Array.isArray(grp.items) && grp.items.length>1) ? '' : 'disabled title=\"仅一个标签，无法合并\"' }>建议合并</button>
               </div>
             </div>
             <div class="cluster-tags">
@@ -2033,7 +2046,7 @@ class UIInjector { // eslint-disable-line no-unused-vars
 
     html += '<div class="ai-audit-report">';
     html += '  <div class="ai-header">';
-    html += '    <div class="ai-title"><span class="ai-chip">AI 审计</span><span>标签体系报告</span></div>';
+    html += '    <div class="ai-title"><span class="ai-chip">标签体系报告</span></div>';
     html += '    <div class="ai-badges">';
     html += `      <span class="ai-badge neutral">来源 ${source}</span>`;
     html += `      <span class="ai-badge neutral">总标签 ${esc(total)}</span>`;
@@ -2081,18 +2094,31 @@ class UIInjector { // eslint-disable-line no-unused-vars
       return `${title ? `<strong>${title}</strong> — ` : ''}${tags} ${why}`;
     });
 
+    // 合并建议：父标签轻强调 + 子项轻微强度条
     renderSection('合并建议', merges, (m) => {
       const from = joinTags(m.tags || []);
-      const to   = `<span class="ai-tag" style="background:rgba(48,207,121,.12); border:1px solid rgba(48,207,121,.24); color:#0b6e45;">${esc(m.primaryTag)}</span>`;
+      const to   = `<span class="ai-tag primary">${esc(m.primaryTag)}</span>`;
       const why  = m.reason ? `｜${esc(m.reason)}` : '';
-      return `${from} → ${to}${why}`;
+      const confBar = (typeof m.similarity === 'number' && m.similarity >= 0) ?
+        `<span class=\"ai-mini-bar\" style=\"width:${Math.max(24, Math.min(100, Math.round(m.similarity*100)))}px\"></span>` : '';
+      const confPct = (typeof m.similarity === 'number' && m.similarity >= 0) ?
+        `<span class=\"ai-mini-pct\">${Math.round(m.similarity*100)}%</span>` : '';
+      return `<div class=\"ai-group\">${from} → ${to}${why}${confBar}${confPct}</div>`;
     });
 
+    // 层级建议：缩进 + 路径碎片化展示（末级加深）
     renderSection('层级建议', hier, (h) => {
-      const parent = `<span class="ai-tag">${esc(h.parent)}</span>`;
-      const children = joinTags(h.children || []);
+      const parent = `<div class=\"parent\"><span class=\"ai-tag\">${esc(h.parent)}</span></div>`;
+      const splitPath = (p) => {
+        const parts = String(p||'').split('/');
+        if (parts.length <= 1) return `<span class=\"ai-tag\">${esc(p)}</span>`;
+        const last = parts.pop();
+        const prefix = parts.map(seg=>`<span class=\"ai-tag\">${esc(seg)}</span>`).join('<span class=\"frag sep\">/</span>');
+        return `${prefix}<span class=\"frag sep\">/</span><span class=\"ai-tag\" style=\"font-weight:600;\">${esc(last)}</span>`;
+      };
+      const children = (h.children||[]).map(c=>`<div class=\"child\">${splitPath(c)}</div>`).join('');
       const why = h.rationale ? `｜${esc(h.rationale)}` : '';
-      return `${parent} → ${children}${why}`;
+      return `<div class=\"ai-hier\">${parent}<div class=\"children\">${children}</div>${why}</div>`;
     });
 
     renderSection('重命名建议', renames, (r) => {

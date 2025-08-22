@@ -51,6 +51,8 @@ class BackgroundManager {
     this.messageHandlers.set('TEST_API_CONNECTION', this.handleTestApiConnection.bind(this));
     this.messageHandlers.set('REPORT_ERROR', this.handleReportError.bind(this));
     this.messageHandlers.set('CONTENT_SCRIPT_READY', this.handleContentScriptReady.bind(this));
+    // 页面变化通知（内容脚本非阻塞上报）
+    this.messageHandlers.set('PAGE_CHANGED', this.handlePageChanged.bind(this));
 
     // 用户标签库持久化
     this.messageHandlers.set('GET_USER_TAGS', this.handleGetUserTags.bind(this));
@@ -475,6 +477,21 @@ class BackgroundManager {
     } catch (err) {
       console.error('处理错误报告失败:', err);
       return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * 处理页面变化上报
+   */
+  async handlePageChanged(data, sender) {
+    try {
+      const pageType = data?.pageType || 'unknown';
+      console.log('[BG] PAGE_CHANGED:', pageType, 'from', sender?.tab?.id);
+      // 可在此处执行按页面类型的预热/缓存逻辑
+      return { ok: true, pageType };
+    } catch (e) {
+      ErrorHandler.logError(e, 'handlePageChanged', { data });
+      throw e;
     }
   }
 

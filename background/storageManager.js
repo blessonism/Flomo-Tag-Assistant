@@ -30,8 +30,8 @@ class StorageManager {
     enableAnalytics: false,
     // 新增：标签插入模式 same_line | newline
     tagInsertMode: 'same_line',
-    // 新增：插入后是否自动退出编辑（默认保留编辑态）
-    autoExitAfterInsert: false
+    // 新增：插入后是否自动退出编辑（默认：自动退出）
+    autoExitAfterInsert: true
   };
 
   /**

@@ -24,24 +24,24 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static async findSimilarTags(tags, threshold = 0.8, algorithm = 'hybrid') {
     try {
       console.log(`开始分析 ${tags.length} 个标签的相似性...`);
-      
+
       const similarGroups = [];
       const processed = new Set();
 
       for (let i = 0; i < tags.length; i++) {
         const tag1 = tags[i];
-        
+
         if (processed.has(tag1)) continue;
-        
+
         const similarTags = [tag1];
-        
+
         for (let j = i + 1; j < tags.length; j++) {
           const tag2 = tags[j];
-          
+
           if (processed.has(tag2)) continue;
-          
+
           const similarity = await this.calculateSimilarity(tag1, tag2, algorithm);
-          
+
           if (similarity >= threshold) {
             similarTags.push(tag2);
             processed.add(tag2);
@@ -57,10 +57,10 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
             suggestedAction: this.suggestAction(similarTags, groupSimilarity),
             primaryTag: this.selectPrimaryTag(similarTags)
           };
-          
+
           similarGroups.push(group);
         }
-        
+
         processed.add(tag1);
       }
 
@@ -79,7 +79,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
       const duplicateGroups = [];
       const exact = new Map();
       const fuzzy = new Map();
-      
+
       // 1. 精确重复检测
       tags.forEach(tag => {
         const normalized = this.normalizeTag(tag);
@@ -114,9 +114,9 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
         for (let j = i + 1; j < remainingTags.length; j++) {
           const tag1 = remainingTags[i];
           const tag2 = remainingTags[j];
-          
+
           const similarity = await this.calculateSimilarity(tag1, tag2, 'hybrid');
-          
+
           if (similarity >= (options.fuzzyThreshold || 0.9)) {
             const key = [tag1, tag2].sort().join('|');
             if (!fuzzy.has(key)) {
@@ -134,7 +134,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
 
       // 3. 层级关系检测
       const hierarchyGroups = this.detectHierarchicalRelationships(remainingTags);
-      
+
       return {
         exact: duplicateGroups,
         fuzzy: Array.from(fuzzy.values()),
@@ -156,11 +156,11 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    */
   static async calculateSimilarity(tag1, tag2, algorithm = 'hybrid') {
     const scores = {};
-    
+
     // 字符串相似性
     scores.levenshtein = this.levenshteinSimilarity(tag1, tag2);
     scores.jaccard = this.jaccardSimilarity(tag1, tag2);
-    
+
     // 语义相似性（如果可用）
     try {
       scores.semantic = await this.semanticSimilarity(tag1, tag2);
@@ -171,13 +171,13 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
     switch (algorithm) {
       case this.SIMILARITY_ALGORITHMS.LEVENSHTEIN:
         return scores.levenshtein;
-      
+
       case this.SIMILARITY_ALGORITHMS.JACCARD:
         return scores.jaccard;
-      
+
       case this.SIMILARITY_ALGORITHMS.SEMANTIC:
         return scores.semantic;
-      
+
       case this.SIMILARITY_ALGORITHMS.HYBRID:
       default: {
         // 混合算法：结合多种指标
@@ -186,9 +186,9 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
           jaccard: 0.3,
           semantic: 0.3
         };
-        
-        return (scores.levenshtein * weights.levenshtein + 
-                scores.jaccard * weights.jaccard + 
+
+        return (scores.levenshtein * weights.levenshtein +
+                scores.jaccard * weights.jaccard +
                 scores.semantic * weights.semantic);
       }
     }
@@ -200,12 +200,12 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static levenshteinSimilarity(str1, str2) {
     const norm1 = this.normalizeTag(str1);
     const norm2 = this.normalizeTag(str2);
-    
+
     if (norm1 === norm2) return 1.0;
-    
+
     const distance = this.levenshteinDistance(norm1, norm2);
     const maxLength = Math.max(norm1.length, norm2.length);
-    
+
     return maxLength === 0 ? 1.0 : (maxLength - distance) / maxLength;
   }
 
@@ -214,10 +214,10 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    */
   static levenshteinDistance(str1, str2) {
     const matrix = Array(str2.length + 1).fill(null).map(() => Array(str1.length + 1).fill(null));
-    
+
     for (let i = 0; i <= str1.length; i++) matrix[0][i] = i;
     for (let j = 0; j <= str2.length; j++) matrix[j][0] = j;
-    
+
     for (let j = 1; j <= str2.length; j++) {
       for (let i = 1; i <= str1.length; i++) {
         const indicator = str1[i - 1] === str2[j - 1] ? 0 : 1;
@@ -228,7 +228,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
         );
       }
     }
-    
+
     return matrix[str2.length][str1.length];
   }
 
@@ -238,10 +238,10 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static jaccardSimilarity(str1, str2) {
     const set1 = new Set(this.getCharacterBigrams(this.normalizeTag(str1)));
     const set2 = new Set(this.getCharacterBigrams(this.normalizeTag(str2)));
-    
+
     const intersection = new Set([...set1].filter(x => set2.has(x)));
     const union = new Set([...set1, ...set2]);
-    
+
     return union.size === 0 ? 0 : intersection.size / union.size;
   }
 
@@ -264,7 +264,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
       // 检查缓存
       const cacheKey = `semantic_${this.normalizeTag(tag1)}_${this.normalizeTag(tag2)}`;
       const cached = await CacheManager.getCacheItem(cacheKey);
-      
+
       if (cached !== null) {
         return cached;
       }
@@ -303,38 +303,108 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
       .toLowerCase()
       .trim()
       .replace(/\s+/g, ' ')
-      .replace(/[^\w\u4e00-\u9fff\s]/g, ''); // 保留中文、英文、数字和空格
+      // 保留中文、英文、数字、空格以及层级/命名分隔符：/ - _
+      .replace(/[^\w\u4e00-\u9fff\s\/\-]/g, '');
   }
 
   /**
    * 检测层级关系
    */
   static detectHierarchicalRelationships(tags) {
-    const hierarchyGroups = [];
-    const processed = new Set();
+    // 1) 路径优先：利用包含'/'的路径构建簇
+    const pathClusters = this.groupByPathHierarchy(tags);
+    const covered = new Set();
+    for (const c of pathClusters) for (const t of c.tags) covered.add(t);
 
+    // 2) 旧逻辑补充：对未覆盖项用字符串包含+分隔符判断
+    const fallbackGroups = [];
+    const processed = new Set(covered);
     for (const tag of tags) {
       if (processed.has(tag)) continue;
-
-      const related = this.findHierarchicallyRelated(tag, tags);
-      
+      const related = this.findHierarchicallyRelated(tag, tags.filter(t => !covered.has(t)));
       if (related.length > 1) {
-        hierarchyGroups.push({
+        fallbackGroups.push({
           type: 'hierarchy',
           tags: related,
-          similarity: 0.9, // 层级关系的相似度较高
+          similarity: 0.9,
           reason: '具有层级包含关系',
           suggestedAction: 'hierarchy',
           primaryTag: this.selectPrimaryTag(related),
           hierarchy: this.buildHierarchy(related)
         });
-
         related.forEach(relatedTag => processed.add(relatedTag));
       }
     }
 
-    return hierarchyGroups;
+    // 3) 合并并按标签数/层级深度排序
+    const all = [...pathClusters, ...fallbackGroups];
+    // 去重：按 tags 排序后的 key
+    const seen = new Set();
+    const deduped = [];
+    for (const g of all) {
+      const key = g.tags.slice().sort().join('|');
+      if (seen.has(key)) continue; seen.add(key); deduped.push(g);
+    }
+    return deduped.sort((a,b)=> (b.tags.length - a.tags.length) || (a.primaryTag.length - b.primaryTag.length));
   }
+
+  /**
+   * 基于路径的层级聚合：优先利用包含'/'的路径标签构建父子/祖孙簇
+   * 返回数组：[{ type:'hierarchy', tags:[...], similarity:0.9, reason:'路径层级', suggestedAction:'hierarchy', primaryTag:'...', hierarchy:[{tag,level,parent?}] }]
+   */
+  static groupByPathHierarchy(tags) {
+    if (!Array.isArray(tags) || tags.length === 0) return [];
+    const raw = Array.from(new Set(tags.map(t => (t||'').toString().trim()).filter(Boolean)));
+    // 按顶层根段聚合（如 '句子'），簇包含其所有后代路径（含自身）
+    const byRoot = new Map(); // key: head segment; value: Set of paths under the head
+
+    const addToRoot = (head, path) => {
+      if (!byRoot.has(head)) byRoot.set(head, new Set());
+      byRoot.get(head).add(path);
+    };
+
+    for (const t of raw) {
+      if (t.includes('/')) {
+        const parts = t.split('/');
+        const head = parts[0];
+        // 将所有前缀（含 head、自身）都加入 head 簇
+        for (let i = 1; i <= parts.length; i++) {
+          addToRoot(head, parts.slice(0, i).join('/'));
+        }
+      } else {
+        // 顶层：自成一簇（可能后续由其它项补全）
+        addToRoot(t, t);
+      }
+    }
+
+    // 生成簇：仅输出那些包含>1项的根组
+    const clusters = [];
+    for (const [root, set] of byRoot.entries()) {
+      const items = Array.from(set).sort((a, b) => a.length - b.length);
+      if (items.length <= 1) continue;
+      const hier = items.map(p => ({
+        tag: p,
+        level: Math.max(0, p.split('/').length - 1),
+        parent: (() => {
+          const parts = p.split('/');
+          return parts.length > 1 ? parts.slice(0, parts.length - 1).join('/') : null;
+        })()
+      }));
+      clusters.push({
+        type: 'hierarchy',
+        tags: items,
+        similarity: 0.9,
+        reason: '路径层级',
+        suggestedAction: 'hierarchy',
+        primaryTag: root,
+        hierarchy: hier
+      });
+    }
+    // 让顶层更短的优先显示
+    return clusters.sort((a, b) => a.primaryTag.length - b.primaryTag.length);
+  }
+
+
 
   /**
    * 查找层级相关的标签
@@ -345,9 +415,9 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
 
     for (const tag of allTags) {
       if (tag === baseTag) continue;
-      
+
       const normalizedTag = this.normalizeTag(tag);
-      
+
       // 检查是否为父子关系
       if (normalizedTag.includes(normalizedBase) || normalizedBase.includes(normalizedTag)) {
         // 确保是真正的层级关系而不是偶然包含
@@ -366,18 +436,18 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static isGenuineHierarchy(tag1, tag2) {
     const longer = tag1.length > tag2.length ? tag1 : tag2;
     const shorter = tag1.length > tag2.length ? tag2 : tag1;
-    
+
     // 层级关系的特征：
     // 1. 长度差异显著
     if (longer.length - shorter.length < 2) return false;
-    
+
     // 2. 包含关系
     if (!longer.includes(shorter)) return false;
-    
+
     // 3. 分隔符检查（如斜杠、空格等）
     const separators = ['/', ' ', '-', '_'];
     const hasSeparator = separators.some(sep => longer.includes(sep));
-    
+
     return hasSeparator;
   }
 
@@ -385,9 +455,9 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    * 构建层级结构
    */
   static buildHierarchy(tags) {
-    const normalized = tags.map(tag => ({ 
-      original: tag, 
-      normalized: this.normalizeTag(tag) 
+    const normalized = tags.map(tag => ({
+      original: tag,
+      normalized: this.normalizeTag(tag)
     }));
 
     // 按长度排序，短的在前（更通用的标签）
@@ -436,17 +506,17 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    */
   static calculateGroupSimilarity(tags, _algorithm = 'hybrid') {
     if (tags.length < 2) return 1.0;
-    
+
     let totalSimilarity = 0;
     let pairCount = 0;
-    
+
     for (let i = 0; i < tags.length; i++) {
       for (let j = i + 1; j < tags.length; j++) {
         totalSimilarity += this.levenshteinSimilarity(tags[i], tags[j]);
         pairCount++;
       }
     }
-    
+
     return pairCount > 0 ? totalSimilarity / pairCount : 0;
   }
 
@@ -455,33 +525,33 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    */
   static determineSimilarityReason(tags) {
     if (tags.length < 2) return '未知';
-    
+
     const reasons = [];
-    
+
     // 检查是否为拼写变体
     const normalized = tags.map(tag => this.normalizeTag(tag));
     if (new Set(normalized).size === 1) {
       reasons.push('拼写变体或格式差异');
     }
-    
+
     // 检查是否为同义词
-    const semanticSimilarity = tags.every(tag => 
-      tags.every(otherTag => 
+    const semanticSimilarity = tags.every(tag =>
+      tags.every(otherTag =>
         tag === otherTag || this.levenshteinSimilarity(tag, otherTag) > 0.7
       )
     );
-    
+
     if (semanticSimilarity) {
       reasons.push('可能为同义词或近义词');
     }
-    
+
     // 检查是否为层级关系
-    const hasHierarchy = tags.some(tag => 
-      tags.some(otherTag => 
+    const hasHierarchy = tags.some(tag =>
+      tags.some(otherTag =>
         tag !== otherTag && (tag.includes(otherTag) || otherTag.includes(tag))
       )
     );
-    
+
     if (hasHierarchy) {
       reasons.push('具有层级包含关系');
     }
@@ -508,19 +578,19 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static selectPrimaryTag(tags) {
     if (tags.length === 0) return null;
     if (tags.length === 1) return tags[0];
-    
+
     // 选择策略：
     // 1. 最短的标签（通常更通用）
     // 2. 最常见的格式
     // 3. 字母顺序
-    
+
     const sortedByLength = [...tags].sort((a, b) => a.length - b.length);
     const shortest = sortedByLength.filter(tag => tag.length === sortedByLength[0].length);
-    
+
     if (shortest.length === 1) {
       return shortest[0];
     }
-    
+
     // 如果有多个相同长度的，选择字母顺序最前的
     return shortest.sort()[0];
   }
@@ -531,30 +601,30 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static async mergeTags(tagGroups, mergeStrategy = 'keep_primary') {
     try {
       const mergeResults = [];
-      
+
       for (const group of tagGroups) {
         let primaryTag;
-        
+
         switch (mergeStrategy) {
           case 'keep_primary':
             primaryTag = group.primaryTag || this.selectPrimaryTag(group.tags);
             break;
           case 'keep_shortest':
-            primaryTag = group.tags.reduce((shortest, current) => 
+            primaryTag = group.tags.reduce((shortest, current) =>
               current.length < shortest.length ? current : shortest
             );
             break;
           case 'keep_longest':
-            primaryTag = group.tags.reduce((longest, current) => 
+            primaryTag = group.tags.reduce((longest, current) =>
               current.length > longest.length ? current : longest
             );
             break;
           default:
             primaryTag = group.primaryTag || group.tags[0];
         }
-        
+
         const tagsToMerge = group.tags.filter(tag => tag !== primaryTag);
-        
+
         mergeResults.push({
           primaryTag,
           mergedTags: tagsToMerge,
@@ -562,7 +632,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
           mergeStrategy
         });
       }
-      
+
       return mergeResults;
     } catch (error) {
       throw new Error(`合并标签失败: ${error.message}`);
@@ -625,15 +695,15 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    */
   static calculatePotentialSavings(duplicateResults) {
     let savings = 0;
-    
+
     duplicateResults.exact.forEach(group => {
       savings += group.tags.length - 1; // 每组保留一个
     });
-    
+
     duplicateResults.fuzzy.forEach(group => {
       savings += Math.floor((group.tags.length - 1) * 0.8); // 80%可能被合并
     });
-    
+
     return savings;
   }
 
@@ -642,14 +712,14 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    */
   static analyzeTagLengthDistribution(tags) {
     const distribution = {};
-    
+
     tags.forEach(tag => {
       const length = tag.length;
       const bucket = Math.floor(length / 5) * 5; // 按5个字符分组
       const key = `${bucket}-${bucket + 4}`;
       distribution[key] = (distribution[key] || 0) + 1;
     });
-    
+
     return distribution;
   }
 
@@ -661,7 +731,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
     let english = 0;
     let numbers = 0;
     let symbols = 0;
-    
+
     tags.forEach(tag => {
       for (const char of tag) {
         if (/[\u4e00-\u9fff]/.test(char)) {
@@ -675,9 +745,9 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
         }
       }
     });
-    
+
     const total = chinese + english + numbers + symbols;
-    
+
     return {
       chinese: Math.round((chinese / total) * 100),
       english: Math.round((english / total) * 100),
