@@ -1,0 +1,260 @@
+/**
+ * 标签提取器
+ * 负责从页面中提取用户标签数据
+ */
+
+// 初始化命名空间
+if (!window.FlomoDOM) {
+  window.FlomoDOM = {};
+}
+
+window.FlomoDOM.TagExtractor = class TagExtractor {
+  /**
+   * 提取用户所有标签
+   * @returns {string[]} 标签数组
+   */
+  static extractAllUserTags() {
+    const allTags = new Set();
+
+    // 新结构优先：侧边栏 ul.tags（包含置顶 .pinned_tags 与普通）
+    try {
+      const lists = document.querySelectorAll(window.FlomoDOM.SelectorManager.TAG_LIST_SELECTORS.newStructure);
+      console.log('[Tags] 侧边栏列表数量:', lists.length);
+      
+      lists.forEach((ul, idx) => {
+        const items = ul.querySelectorAll(window.FlomoDOM.SelectorManager.TAG_LIST_SELECTORS.tagItems);
+        console.log(`[Tags] 第${idx + 1}个列表 li.tag 数量:`, items.length);
+        
+        items.forEach(li => {
+          const name = this.extractTagNameFromElement(li);
+          if (this.isValidTagName(name)) {
+            allTags.add(name);
+          }
+        });
+      });
+    } catch (e) { 
+      console.warn('[Tags] 新结构提取出错:', e); 
+    }
+
+    // 从标签侧边栏提取（旧结构）
+    const tagListContainer = document.querySelector(window.FlomoDOM.SelectorManager.TAG_LIST_SELECTORS.oldStructure);
+    if (tagListContainer) {
+      const tagItems = tagListContainer.querySelectorAll('li[tag]');
+      tagItems.forEach(tagItem => {
+        const rawTagName = tagItem.getAttribute('tag');
+        const tagName = window.FlomoDOM.TextCleaner.cleanTagText(rawTagName);
+        if (this.isValidTagName(tagName)) {
+          allTags.add(tagName);
+        }
+      });
+    }
+
+    // 补强：在侧边栏容器内再抓取锚点/标签元素，避免结构差异漏抓
+    if (tagListContainer) {
+      try {
+        const extraElements = window.FlomoDOM.SelectorManager.findElements(tagListContainer, 'tag');
+        extraElements.forEach(el => {
+          const text = window.FlomoDOM.TextCleaner.cleanTagText(el.textContent || el.innerText || '');
+          if (this.isValidTagName(text)) {
+            allTags.add(text);
+          }
+        });
+      } catch (e) { 
+        console.warn('[Tags] 补强提取出错:', e); 
+      }
+    }
+
+    // 从笔记中提取标签（作为补充）
+    try {
+      const notes = window.FlomoDOM.NotesCollector.getAllNotes();
+      notes.forEach(note => {
+        if (note.tags && Array.isArray(note.tags)) {
+          note.tags.forEach(tag => {
+            if (this.isValidTagName(tag)) {
+              allTags.add(tag);
+            }
+          });
+        }
+      });
+    } catch (e) {
+      console.warn('[Tags] 从笔记提取标签出错:', e);
+    }
+
+    // 统计与返回
+    const result = Array.from(allTags).sort();
+    console.log('[Tags] 提取到的标签数量:', result.length, '示例:', result.slice(0, 20));
+    return result;
+  }
+
+  /**
+   * 提取标签及其使用次数
+   * @returns {object[]} 带计数的标签数组
+   */
+  static extractAllUserTagsWithCount() {
+    const tagData = new Map();
+
+    try {
+      // 1) 侧边栏固定结构列表（置顶与普通）
+      const lists = document.querySelectorAll(window.FlomoDOM.SelectorManager.TAG_LIST_SELECTORS.newStructure);
+      console.log('[Tags] 计数-侧边栏列表数量:', lists.length);
+
+      lists.forEach((ul, idx) => {
+        const items = ul.querySelectorAll(window.FlomoDOM.SelectorManager.TAG_LIST_SELECTORS.tagItems);
+        console.log(`[Tags] 计数-第${idx + 1}个列表 li.tag 数量:`, items.length);
+        
+        items.forEach(li => {
+          const name = this.extractTagNameFromElement(li);
+          const count = this.extractTagCountFromElement(li);
+
+          if (this.isValidTagName(name)) {
+            // 如果同名已存在（置顶与普通重复），取较大值，避免重复累加
+            const prev = tagData.get(name);
+            const finalCount = prev ? Math.max(prev.count, count) : count;
+            tagData.set(name, { 
+              name, 
+              count: finalCount, 
+              id: li.getAttribute('tag_id') || null 
+            });
+          }
+        });
+      });
+
+      // 2) 若没有抓到任何项，保守回退（不含计数）
+      if (tagData.size === 0) {
+        const anchors = document.querySelectorAll('a[href*="/tag/"]');
+        console.log('[Tags] 计数-回退 anchors 数量:', anchors.length);
+        anchors.forEach(a => {
+          const text = window.FlomoDOM.TextCleaner.cleanTagText(a.textContent || a.innerText || '');
+          if (this.isValidTagName(text)) {
+            tagData.set(text, { name: text, count: 0, id: null });
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('[Tags] 提取侧边栏标签(计数)时出错:', e);
+    }
+
+    const arr = Array.from(tagData.values()).sort((a, b) => b.count - a.count);
+    console.log('[Tags] 计数-提取到标签数量:', arr.length, 'Top5:', arr.slice(0, 5));
+    return arr;
+  }
+
+  /**
+   * 从标签元素中提取标签名称
+   * @param {Element} element - 标签元素
+   * @returns {string} 标签名称
+   */
+  static extractTagNameFromElement(element) {
+    if (!element) return '';
+
+    // 优先从属性获取
+    let name = element.getAttribute('tag');
+    
+    // 如果没有属性，从内容获取
+    if (!name) {
+      const span = element.querySelector('.tag-label span');
+      name = span ? (span.textContent || span.innerText || '') : '';
+    }
+
+    // 如果还是没有，直接从元素文本获取
+    if (!name) {
+      name = element.textContent || element.innerText || '';
+    }
+
+    return window.FlomoDOM.TextCleaner.cleanTagText(name);
+  }
+
+  /**
+   * 从标签元素中提取使用计数
+   * @param {Element} element - 标签元素
+   * @returns {number} 使用计数
+   */
+  static extractTagCountFromElement(element) {
+    if (!element) return 0;
+
+    const countEl = element.querySelector(window.FlomoDOM.SelectorManager.TAG_LIST_SELECTORS.countElement);
+    if (!countEl) return 0;
+
+    const countText = countEl.textContent || countEl.innerText || '';
+    const match = countText.match(/\d+/);
+    return match ? parseInt(match[0]) : 0;
+  }
+
+  /**
+   * 验证标签名称是否有效
+   * @param {string} tagName - 标签名称
+   * @returns {boolean} 是否有效
+   */
+  static isValidTagName(tagName) {
+    if (!tagName || typeof tagName !== 'string') return false;
+    
+    const cleaned = tagName.trim();
+    return cleaned.length > 0 && 
+           cleaned.length < 100 && 
+           cleaned !== '全部标签' && 
+           !window.FlomoDOM.TextCleaner.isUIElement(cleaned);
+  }
+
+  /**
+   * 从指定容器中提取标签
+   * @param {Element} container - 容器元素
+   * @returns {string[]} 标签数组
+   */
+  static extractTagsFromContainer(container) {
+    if (!container) return [];
+
+    const tags = new Set();
+    const tagElements = window.FlomoDOM.SelectorManager.findElements(container, 'tag');
+    
+    tagElements.forEach(element => {
+      const tagName = this.extractTagNameFromElement(element);
+      if (this.isValidTagName(tagName)) {
+        tags.add(tagName);
+      }
+    });
+
+    return Array.from(tags);
+  }
+
+  /**
+   * 获取标签统计信息
+   * @returns {object} 统计信息
+   */
+  static getTagStatistics() {
+    const allTags = this.extractAllUserTags();
+    const tagsWithCount = this.extractAllUserTagsWithCount();
+    
+    const totalCount = tagsWithCount.reduce((sum, tag) => sum + tag.count, 0);
+    const avgCount = tagsWithCount.length > 0 ? totalCount / tagsWithCount.length : 0;
+    
+    return {
+      totalTags: allTags.length,
+      totalUsage: totalCount,
+      averageUsage: Math.round(avgCount * 100) / 100,
+      mostUsedTags: tagsWithCount.slice(0, 10),
+      leastUsedTags: tagsWithCount.slice(-10).reverse()
+    };
+  }
+
+  /**
+   * 搜索标签
+   * @param {string} query - 搜索关键词
+   * @param {boolean} includeCount - 是否包含计数信息
+   * @returns {string[]|object[]} 匹配的标签
+   */
+  static searchTags(query, includeCount = false) {
+    if (!query || typeof query !== 'string') {
+      return includeCount ? this.extractAllUserTagsWithCount() : this.extractAllUserTags();
+    }
+
+    const searchTerm = query.toLowerCase().trim();
+    
+    if (includeCount) {
+      return this.extractAllUserTagsWithCount()
+        .filter(tag => tag.name.toLowerCase().includes(searchTerm));
+    } else {
+      return this.extractAllUserTags()
+        .filter(tag => tag.toLowerCase().includes(searchTerm));
+    }
+  }
+};
