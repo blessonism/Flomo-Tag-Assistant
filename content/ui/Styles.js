@@ -233,43 +233,47 @@ window.FlomoUI.Styles = class Styles {
         100% { background-position: -200% 0%; }
       }
 
-      /* 按钮样式 */
+      /* 按钮样式 - 优化尺寸和视觉重量 */
       .flomo-button {
         appearance: none;
         border: none;
-        border-radius: 10px;
-        padding: 10px 14px;
-        font-weight: 600;
+        border-radius: 8px;
+        padding: 8px 12px;  /* 减小padding，使按钮更紧凑 */
+        font-weight: 500;   /* 减轻字体重量 */
         cursor: pointer;
-        font-size: 14px;
+        font-size: 13px;    /* 减小字体大小 */
         background: var(--accent);
         color: var(--accent-ink);
-        box-shadow: 0 4px 14px rgba(48,207,121,.35);
+        box-shadow: 0 2px 8px rgba(48,207,121,.25);  /* 减轻阴影 */
         transition: transform .15s, box-shadow .15s, background .2s ease;
+        line-height: 1.4;   /* 改善文字行高 */
       }
 
       .flomo-button:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(48,207,121,.38);
+        transform: translateY(-0.5px);  /* 减小悬浮位移 */
+        box-shadow: 0 4px 12px rgba(48,207,121,.3);  /* 适度的悬浮阴影 */
       }
       .flomo-button:active {
         transform: translateY(0);
-        box-shadow: 0 3px 10px rgba(48,207,121,.32);
+        box-shadow: 0 2px 6px rgba(48,207,121,.2);  /* 减轻按下阴影 */
       }
       .flomo-button:disabled {
-        opacity: .75;
+        opacity: .6;  /* 稍微降低禁用透明度 */
         cursor: not-allowed;
         transform: none;
-        box-shadow: 0 4px 14px rgba(48,207,121,.25);
+        box-shadow: 0 1px 4px rgba(48,207,121,.15);  /* 减轻禁用阴影 */
       }
 
       .flomo-button.secondary {
-        background: rgba(60,60,67,.1);
-        color: #111;
+        background: rgba(60,60,67,.08);  /* 更淡的背景 */
+        color: #555;  /* 稍微淡化文字颜色 */
         box-shadow: none;
+        border: 1px solid rgba(60,60,67,.12);  /* 添加淡边框增强层次 */
       }
       .flomo-button.secondary:hover {
-        background: rgba(60,60,67,.16);
+        background: rgba(60,60,67,.14);
+        border-color: rgba(60,60,67,.2);
+        transform: translateY(-0.5px);  /* 保持一致的悬浮效果 */
       }
 
       .flomo-button.danger {
@@ -329,13 +333,27 @@ window.FlomoUI.Styles = class Styles {
         color: #111;
       }
 
-      /* 置信度控制样式 */
+      /* Tab内容通用样式 - 与原始实现保持一致 */
+      .flomo-tab-content {
+        /* 原始实现中Tab内容没有额外的padding，内容直接贴边 */
+        /* 只有特定元素有自己的margin */
+      }
+
+      /* 置信度控制样式 - 优化悬浮交互 */
       .flomo-control-group {
         margin: 16px 0;
         padding: 16px;
         border: 1px solid #e9ecef;
         border-radius: 8px;
         background: rgba(248,249,250,.5);
+        transition: all 0.3s ease;
+        position: relative;
+      }
+
+      .flomo-control-group:hover {
+        background: rgba(248,249,250,.8);
+        border-color: rgba(0,0,0,.12);
+        box-shadow: 0 2px 8px rgba(0,0,0,.06);
       }
 
       .confidence-analytics {
@@ -351,17 +369,19 @@ window.FlomoUI.Styles = class Styles {
         display: none;
       }
 
+      /* 置信度柱状图 - 完美垂直居中 */
       .confidence-histogram {
         position: relative;
         height: 56px;
         background: #fff;
         border: 1px solid rgba(0,0,0,.08);
         border-radius: 8px;
-        padding: 6px 6px 0;
+        padding: 8px 6px 4px;  /* 统一padding设置，实现完美垂直居中 */
         display: grid;
         grid-template-columns: repeat(20, 1fr);
         align-items: end;
         gap: 2px;
+        box-sizing: border-box;
       }
 
       .confidence-histogram .hist-bar {
@@ -369,10 +389,16 @@ window.FlomoUI.Styles = class Styles {
         border-radius: 3px 3px 0 0;
         min-height: 2px;
         pointer-events: none;
+        transition: all 0.2s ease;
       }
 
       .confidence-histogram .hist-bar.selected {
         background: linear-gradient(180deg, rgba(48,207,121,.75), rgba(48,207,121,1));
+      }
+
+      .confidence-histogram .hist-bar:hover {
+        opacity: 0.8;
+        transform: scaleY(1.05);
       }
 
       .threshold-handle {
@@ -404,20 +430,32 @@ window.FlomoUI.Styles = class Styles {
         white-space: nowrap;
       }
 
+      /* 阈值辅助线 - 隐藏不需要的黑线 */
       .threshold-guide {
         position: absolute;
         top: -2px;
         width: 1px;
         height: 64px;
-        background: rgba(0,0,0,.18);
+        background: transparent;  /* 隐藏黑线 */
         border-radius: 1px;
         pointer-events: none;
         z-index: 1;
+        opacity: 0;  /* 完全隐藏 */
+        visibility: hidden;
       }
 
       .threshold-guide.avg {
-        background: rgba(0,0,0,.12);
-        box-shadow: 0 0 0 1px rgba(0,0,0,.06) inset;
+        background: transparent;  /* 隐藏平均线 */
+        box-shadow: none;  /* 移除阴影 */
+        opacity: 0;
+        visibility: hidden;
+      }
+
+      /* 如果需要在调试时显示辅助线，可以添加hover效果 */
+      .confidence-analytics:hover .threshold-guide {
+        /* 保持隐藏，如果需要可以取消注释下面的行 */
+        /* opacity: 0.3; */
+        /* visibility: visible; */
       }
 
       .confidence-stats {
@@ -428,87 +466,167 @@ window.FlomoUI.Styles = class Styles {
         margin-top: 8px;
       }
 
+      /* 置信度滑块容器 - 与原始实现完全一致 */
       .flomo-slider-container {
         position: relative;
+        width: 100%;
+        height: 20px;
+        display: flex;
+        align-items: center;
         margin: 12px 0;
       }
 
-      .flomo-progress-slider {
-        width: 100%;
-        height: 6px;
-        border-radius: 3px;
-        background: #e9ecef;
-        outline: none;
-        appearance: none;
-        cursor: pointer;
-      }
-
-      .flomo-progress-slider::-webkit-slider-thumb {
-        appearance: none;
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: var(--accent);
-        cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0,0,0,.2);
-      }
-
-      .flomo-progress-slider::-moz-range-thumb {
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: var(--accent);
-        cursor: pointer;
-        border: none;
-        box-shadow: 0 2px 4px rgba(0,0,0,.2);
-      }
-
+      /* 滑块轨道 - 白色背景，圆角边框 */
       .flomo-slider-track {
         position: absolute;
-        top: 50%;
         left: 0;
         right: 0;
         height: 6px;
-        background: #e9ecef;
-        border-radius: 3px;
-        transform: translateY(-50%);
+        background: #fff;
+        border: 1px solid rgba(0,0,0,.12);
+        border-radius: 999px;
         pointer-events: none;
+        z-index: 0;
       }
 
+      /* 滑块填充 - 绿色渐变，左圆角 */
       .flomo-slider-fill {
         position: absolute;
-        top: 50%;
         left: 0;
         height: 6px;
-        background: linear-gradient(90deg, rgba(48,207,121,.6), var(--accent));
-        border-radius: 3px;
-        transform: translateY(-50%);
+        background: linear-gradient(90deg, #B8F2D0 0%, #30CF79 100%);
+        border: none;
+        border-radius: 999px 0 0 999px;
+        width: 0%;
         pointer-events: none;
-        width: 70%;
-        transition: width 0.2s ease;
+        z-index: 1;
+        /* 移除transition以实现实时响应 */
       }
 
+      /* 置信度滑块主体 - 透明背景，20px高度 */
+      .flomo-progress-slider {
+        position: relative;
+        width: 100%;
+        -webkit-appearance: none;
+        appearance: none;
+        height: 6px;
+        outline: none;
+        border-radius: 999px;
+        border: none;
+        background: transparent;
+        z-index: 2;
+        cursor: pointer;
+      }
+
+      /* 置信度滑块专用样式 */
+      #confidence-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 20px;
+        background: transparent;
+      }
+
+      #confidence-slider::-webkit-slider-runnable-track {
+        height: 6px;
+        background: transparent;
+        border: none;
+        border-radius: 999px;
+      }
+
+      #confidence-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        background: #fff;
+        border: 2px solid #30CF79;
+        border-radius: 50%;
+        margin-top: -5px;
+        box-shadow: 0 2px 6px rgba(0,0,0,.15);
+        cursor: pointer;
+      }
+
+      #confidence-slider::-moz-range-track {
+        height: 6px;
+        background: transparent;
+        border: none;
+        border-radius: 999px;
+      }
+
+      #confidence-slider::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        background: #fff;
+        border: 2px solid #30CF79;
+        border-radius: 50%;
+        box-shadow: 0 2px 6px rgba(0,0,0,.15);
+        cursor: pointer;
+      }
+
+      /* 通用滑块thumb样式（用于其他滑块） */
+      .flomo-progress-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid #30CF79;
+        box-shadow: 0 2px 6px rgba(0,0,0,.15);
+        cursor: pointer;
+        margin-top: -5px;
+      }
+
+      .flomo-progress-slider::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid #30CF79;
+        box-shadow: 0 2px 6px rgba(0,0,0,.15);
+        cursor: pointer;
+      }
+
+      .flomo-progress-slider::-webkit-slider-runnable-track {
+        height: 6px;
+        background: transparent;
+      }
+
+      /* 简化模式切换开关 - 悬浮显示 */
       .toggle-switch {
         display: inline-flex;
         align-items: center;
         gap: 6px;
         cursor: pointer;
         font-size: 12px;
+        opacity: 0.01;  /* 使用极低透明度而非完全透明，保持鼠标事件 */
+        transition: opacity 0.4s ease 0.15s;  /* 延迟0.15s后开始0.4s的淡出动画 */
+        pointer-events: auto;  /* 保持鼠标事件以触发hover */
+      }
+
+      /* 悬浮时显示简化模式开关 - 自然的延迟显示效果 */
+      .toggle-switch.hover-only:hover,
+      .toggle-switch.hover-only:focus-within {
+        opacity: 1;
+        transition: opacity 0.25s ease 0.2s;  /* 延迟0.2s后开始0.25s的淡入动画 */
+        pointer-events: auto;
       }
 
       .toggle-switch input[type="checkbox"] {
         width: 32px;
         height: 18px;
         appearance: none;
-        background: #ccc;
+        background: rgba(204, 204, 204, 0.8);
         border-radius: 9px;
         position: relative;
         cursor: pointer;
         transition: background 0.2s ease;
+        backdrop-filter: blur(4px);
       }
 
       .toggle-switch input[type="checkbox"]:checked {
-        background: var(--accent);
+        background: rgba(48, 207, 121, 0.9);
       }
 
       .toggle-switch input[type="checkbox"]::before {
@@ -526,6 +644,17 @@ window.FlomoUI.Styles = class Styles {
 
       .toggle-switch input[type="checkbox"]:checked::before {
         transform: translateX(14px);
+      }
+
+      /* 简化模式文本样式优化 */
+      .toggle-text {
+        color: rgba(102, 102, 102, 0.8);
+        font-weight: 500;
+        transition: color 0.2s ease;
+      }
+
+      .toggle-switch:hover .toggle-text {
+        color: #666;
       }
 
       .reset-btn {
@@ -558,14 +687,41 @@ window.FlomoUI.Styles = class Styles {
         color: #28a745;
       }
 
+      /* Hint chip - 恢复重构前的精美样式 */
       .flomo-hint-chip {
-        background: rgba(48,207,121,.1);
-        border: 1px solid rgba(48,207,121,.2);
-        border-radius: 6px;
-        padding: 8px 12px;
-        font-size: 13px;
-        color: #0b6e45;
-        text-align: center;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        color: #333;
+        font-size: 12px;
+        opacity: 1;
+        transform: translateY(0);
+        transition: opacity .18s ease, transform .18s ease, background .2s ease;
+        background: radial-gradient(120% 120% at 20% 20%, rgba(48,207,121,.10) 0%, rgba(48,207,121,.04) 60%, rgba(48,207,121,0) 100%);
+      }
+
+      .flomo-hint-chip.is-hidden {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+
+      .flomo-hint-chip.animate-in {
+        animation: chip-bounce-in .24s ease-out;
+      }
+
+      @keyframes chip-bounce-in {
+        0% { transform: translateY(-4px) scale(.98); opacity: 0; }
+        60% { transform: translateY(0) scale(1.04); opacity: 1; }
+        100% { transform: translateY(0) scale(1); }
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .flomo-hint-chip {
+          background: radial-gradient(120% 120% at 20% 20%, rgba(48,207,121,.16) 0%, rgba(48,207,121,.06) 60%, rgba(48,207,121,0) 100%);
+          color: #e6e6e6;
+        }
       }
 
       .flomo-button-wrap {
@@ -615,6 +771,956 @@ window.FlomoUI.Styles = class Styles {
         background: linear-gradient(90deg, var(--accent), rgba(48,207,121,.6));
         width: 0%;
         transition: width 0.3s ease;
+      }
+
+      .flomo-progressbar.active::before {
+        width: 100%;
+        animation: progress-indeterminate 2s ease-in-out infinite;
+      }
+
+      @keyframes progress-indeterminate {
+        0% { width: 0%; margin-left: 0%; }
+        50% { width: 60%; margin-left: 20%; }
+        100% { width: 0%; margin-left: 100%; }
+      }
+
+      /* 推荐结果样式 */
+      .flomo-recommendations-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 16px 0 8px;
+        font-weight: 500;
+      }
+
+      .flomo-suggestions-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 8px 0;
+      }
+
+      .flomo-tag-suggestion {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 16px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .flomo-tag-suggestion:hover {
+        background: #e9ecef;
+        border-color: #ced4da;
+      }
+
+      .flomo-tag-suggestion.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+      }
+
+      .flomo-tag-text {
+        font-weight: 500;
+      }
+
+      .flomo-tag-confidence {
+        font-size: 10px;
+        opacity: 0.8;
+      }
+
+      .flomo-empty-state {
+        text-align: center;
+        color: #666;
+        padding: 40px 20px;
+        font-style: italic;
+      }
+
+      /* 圈选功能样式 */
+      .flomo-lasso {
+        position: fixed;
+        border: 2px dashed var(--accent);
+        background: rgba(48,207,121,.1);
+        pointer-events: none;
+        z-index: 9999;
+        display: none;
+      }
+
+      .flomo-lasso[aria-hidden="false"] {
+        display: block;
+      }
+
+      /* 笔记选中状态样式 */
+      .memo.is-selected,
+      .memo-item.is-selected,
+      .note-item.is-selected {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        background: rgba(48,207,121,.05);
+      }
+
+      /* 批量操作增强样式 - 优化间距和视觉层次 */
+      .flomo-section {
+        margin: 12px 0;  /* 减小外边距，使布局更紧凑 */
+        padding: 14px;   /* 减小内边距 */
+        border: 1px solid #e9ecef;
+        border-radius: 6px;  /* 稍微减小圆角 */
+        background: rgba(248,249,250,.4);  /* 更淡的背景 */
+      }
+
+      .flomo-section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;  /* 减小底部间距 */
+      }
+
+      .flomo-section-header h4 {
+        margin: 0;
+        font-size: 13px;  /* 稍微减小标题字体 */
+        font-weight: 600;
+        color: #333;
+        letter-spacing: 0.3px;  /* 增加字母间距提升可读性 */
+      }
+
+      .flomo-section-actions {
+        display: flex;
+        gap: 6px;  /* 减小按钮间距 */
+        align-items: center;
+      }
+
+      .flomo-selection-stats {
+        font-size: 12px;  /* 稍微减小字体 */
+        color: #666;
+      }
+
+      .count-badge {
+        display: inline-block;
+        background: var(--accent);
+        color: white;
+        padding: 2px 6px;
+        border-radius: 10px;  /* 稍微减小圆角 */
+        font-size: 10px;  /* 减小字体 */
+        font-weight: 600;
+        min-width: 16px;
+        text-align: center;
+      }
+
+      .flomo-selection-controls {
+        display: flex;
+        gap: 6px;  /* 减小按钮间距 */
+        flex-wrap: wrap;
+      }
+
+      .flomo-input-group {
+        margin: 12px 0;
+      }
+
+      .flomo-input-group label {
+        display: block;
+        margin-bottom: 4px;
+        font-weight: 500;
+        font-size: 13px;
+        color: #333;
+      }
+
+      .flomo-input-with-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .flomo-input-with-actions .flomo-input {
+        flex: 1;
+      }
+
+      .flomo-input-hint {
+        font-size: 12px;
+        color: #666;
+        margin-top: 4px;
+        font-style: italic;
+      }
+
+      .flomo-quick-tags-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;  /* 稍微减小间距 */
+        margin: 6px 0;  /* 减小外边距 */
+        min-height: 28px;  /* 减小最小高度 */
+      }
+
+      .flomo-quick-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 7px;  /* 减小内边距 */
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 14px;  /* 稍微减小圆角 */
+        font-size: 11px;  /* 减小字体 */
+        cursor: pointer;
+        transition: all 0.2s ease;
+        color: #495057;
+        line-height: 1.3;  /* 改善行高 */
+      }
+
+      .flomo-quick-tag:hover {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+        transform: translateY(-0.5px);  /* 减小悬浮位移 */
+      }
+
+      .flomo-batch-actions {
+        margin: 12px 0;  /* 减小外边距 */
+      }
+
+      /* 批量操作主按钮特殊样式 */
+      .flomo-batch-actions .flomo-button {
+        padding: 10px 16px;  /* 主操作按钮稍大一些 */
+        font-size: 14px;     /* 主操作按钮字体稍大 */
+        font-weight: 600;    /* 主操作按钮字体加粗 */
+        border-radius: 8px;
+      }
+
+      /* 批量操作页面整体优化 */
+      #flomo-tab-batch {
+        padding: 8px;  /* 减小整体内边距 */
+      }
+
+      /* 输入框组合样式优化 */
+      .flomo-input-with-actions {
+        display: flex;
+        gap: 6px;  /* 减小输入框和按钮间距 */
+        align-items: center;
+      }
+
+      .flomo-input-with-actions .flomo-input {
+        flex: 1;
+        margin: 0;  /* 移除默认边距 */
+      }
+
+      .flomo-input-with-actions .flomo-button {
+        flex-shrink: 0;  /* 防止按钮被压缩 */
+        padding: 7px 10px;  /* 与输入框高度匹配 */
+      }
+
+      /* 提示文字样式优化 */
+      .flomo-input-hint {
+        font-size: 11px;
+        color: #888;
+        margin-top: 4px;
+        line-height: 1.3;
+      }
+
+      /* 重要功能按钮恢复原始样式 */
+      #flomo-audit-tags,
+      #flomo-analyze-tags,
+      #flomo-analyze-tags-v2,
+      #flomo-get-recommendations,
+      #flomo-submit-picked-tags,
+      .flomo-button.primary-action {
+        padding: 10px 14px !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        border-radius: 10px !important;
+        box-shadow: 0 4px 14px rgba(48,207,121,.35) !important;
+      }
+
+      #flomo-audit-tags:hover,
+      #flomo-analyze-tags:hover,
+      #flomo-analyze-tags-v2:hover,
+      #flomo-get-recommendations:hover,
+      #flomo-submit-picked-tags:hover,
+      .flomo-button.primary-action:hover {
+        transform: translateY(-1px) !important;
+        box-shadow: 0 6px 18px rgba(48,207,121,.38) !important;
+      }
+
+      /* 刷新按钮进一步缩小 */
+      #flomo-refresh-quick-tags {
+        padding: 6px 8px !important;
+        font-size: 12px !important;
+      }
+
+      .flomo-batch-history-container {
+        max-height: 200px;
+        overflow-y: auto;
+      }
+
+      .flomo-history-item {
+        padding: 8px 12px;
+        border: 1px solid #e9ecef;
+        border-radius: 6px;
+        margin-bottom: 8px;
+        background: white;
+      }
+
+      .flomo-history-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+
+      .flomo-history-time {
+        font-size: 11px;
+        color: #666;
+      }
+
+      .flomo-history-result {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+
+      .flomo-history-result.success {
+        background: rgba(40,167,69,.1);
+        color: #28a745;
+      }
+
+      .flomo-history-result.partial {
+        background: rgba(255,193,7,.1);
+        color: #ffc107;
+      }
+
+      .flomo-history-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .flomo-history-tag {
+        display: inline-block;
+        background: #f8f9fa;
+        color: #495057;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+      }
+
+      .flomo-error-state {
+        text-align: center;
+        color: #dc3545;
+        padding: 20px;
+        font-style: italic;
+      }
+
+      /* 直方图增强样式 */
+      .hist-bar {
+        transition: all 0.2s ease;
+        cursor: pointer;
+      }
+
+      .hist-bar:hover {
+        opacity: 0.8;
+        transform: scaleY(1.05);
+      }
+
+      .hist-bar.selected {
+        background: linear-gradient(180deg, rgba(48,207,121,.9), rgba(48,207,121,1)) !important;
+        box-shadow: 0 0 0 1px rgba(48,207,121,.3);
+      }
+
+      /* 阈值线增强样式 */
+      .threshold-handle {
+        transition: all 0.2s ease;
+      }
+
+      .threshold-handle:hover {
+        background: #28a745;
+        box-shadow: 0 0 0 3px rgba(48,207,121,.2);
+        width: 3px;
+      }
+
+      .threshold-handle:focus {
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(48,207,121,.3);
+      }
+
+      .threshold-handle::after {
+        transition: all 0.2s ease;
+      }
+
+      .threshold-handle:hover::after {
+        background: rgba(255,255,255,.95);
+        box-shadow: 0 2px 8px rgba(0,0,0,.15);
+      }
+
+      /* 标签整理Tab专用样式 - 与原始实现保持一致的边距 */
+      #flomo-tab-dedupe {
+        /* 移除额外的padding，使用与其他Tab一致的边距 */
+      }
+
+      #flomo-tab-dedupe p {
+        color: #666;
+        text-align: center;
+        margin: 40px 0;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      #flomo-tab-dedupe .flomo-button {
+        width: 100%;
+        margin-top: 12px;
+      }
+
+      #flomo-tab-dedupe div[style*="display:flex"] {
+        margin-top: 8px;
+      }
+
+      /* Apple风格KPI分析样式 - 与原始实现保持一致的边距 */
+      .analyze-wrap {
+        display: block;
+        /* 移除额外的margin-top，让内容自然流动 */
+      }
+
+      .analyze-kpis {
+        display: flex;
+        gap: 10px;
+        margin: 8px 0 12px;
+      }
+
+      .analyze-kpi {
+        flex: 1;
+        background: rgba(255,255,255,.75);
+        border: 1px solid rgba(0,0,0,.08);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.12);
+        backdrop-filter: saturate(180%) blur(12px);
+        min-height: 64px;
+        transition: all 0.3s ease;
+      }
+
+      .analyze-kpi:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0,0,0,.16);
+      }
+
+      .kpi-label {
+        font-size: 12px;
+        color: #666;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .kpi-value {
+        font-size: 20px;
+        font-weight: 700;
+        color: #111;
+        margin-top: 2px;
+        transition: color 0.3s ease;
+      }
+
+      /* 健康度颜色状态 */
+      .kpi-value.health-good {
+        color: #28a745;
+      }
+
+      .kpi-value.health-medium {
+        color: #ffc107;
+      }
+
+      .kpi-value.health-low {
+        color: #dc3545;
+      }
+
+      .analyze-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .govern-cluster {
+        background: rgba(255,255,255,.85);
+        border: 1px solid rgba(0,0,0,.08);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: 0 8px 22px rgba(0,0,0,.14);
+        backdrop-filter: saturate(180%) blur(12px);
+        transition: all 0.3s ease;
+      }
+
+      .govern-cluster:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 28px rgba(0,0,0,.18);
+      }
+
+      .cluster-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+
+      .cluster-title {
+        font-weight: 600;
+        color: #333;
+        font-size: 14px;
+      }
+
+      .cluster-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      .cluster-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 8px;
+      }
+
+      .cluster-tag {
+        display: inline-block;
+        background: rgba(48,207,121,.1);
+        color: #0b6e45;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 500;
+        border: 1px solid rgba(48,207,121,.2);
+      }
+
+      .btn-compact {
+        padding: 4px 8px !important;
+        font-size: 12px !important;
+        min-height: auto !important;
+      }
+
+      /* 治理队列样式 */
+      .govern-queue {
+        background: rgba(255,193,7,.1);
+        border: 1px solid rgba(255,193,7,.3);
+        border-radius: 8px;
+        padding: 12px;
+        margin: 12px 0;
+      }
+
+      .queue-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+
+      .queue-title {
+        font-weight: 600;
+        color: #856404;
+      }
+
+      .queue-stats {
+        font-size: 12px;
+        color: #856404;
+        opacity: 0.8;
+      }
+
+      .queue-items {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .queue-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 8px;
+        background: rgba(255,255,255,.6);
+        border-radius: 6px;
+        font-size: 13px;
+      }
+
+      .queue-item-tags {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+
+      .queue-item-tag {
+        background: rgba(255,193,7,.2);
+        color: #856404;
+        padding: 1px 4px;
+        border-radius: 4px;
+        font-size: 11px;
+      }
+
+      .queue-item-actions {
+        display: flex;
+        gap: 4px;
+      }
+
+      .queue-item-actions button {
+        padding: 2px 6px;
+        font-size: 10px;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .queue-item-actions .execute-btn {
+        background: var(--accent);
+        color: white;
+      }
+
+      .queue-item-actions .remove-btn {
+        background: #dc3545;
+        color: white;
+      }
+
+      .queue-item-actions button:hover {
+        opacity: 0.8;
+        transform: scale(0.95);
+      }
+
+      /* AI审计报告样式 */
+      .ai-audit-report {
+        background: rgba(255,255,255,.75);
+        border: 1px solid rgba(0,0,0,.08);
+        border-radius: 14px;
+        box-shadow: 0 8px 30px rgba(0,0,0,.12);
+        padding: 12px;
+        margin-top: 10px;
+        backdrop-filter: saturate(180%) blur(20px);
+        font-size: 13px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .ai-audit-report {
+          background: rgba(28,28,30,.72);
+          border-color: rgba(255,255,255,.08);
+          box-shadow: 0 12px 36px rgba(0,0,0,.45);
+        }
+      }
+
+      .ai-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+
+      .ai-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+        font-size: 14px;
+        color: #111;
+      }
+
+      .ai-group {
+        padding-left: 10px;
+        border-radius: 4px;
+      }
+
+      .ai-tag.primary {
+        color: var(--accent);
+        border: 1px solid rgba(48,207,121,.35);
+        background: rgba(48,207,121,.08);
+      }
+
+      .ai-mini-bar {
+        display: inline-block;
+        vertical-align: middle;
+        width: 86px;
+        height: 4px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #B8F2D0 0%, #30CF79 100%);
+        opacity: .9;
+        margin-left: 6px;
+      }
+
+      .ai-mini-pct {
+        color: #0b6e45;
+        font-size: 12px;
+        margin-left: 4px;
+        opacity: .9;
+      }
+
+      .ai-chip {
+        background: var(--accent);
+        color: var(--accent-ink);
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 12px;
+        box-shadow: 0 2px 8px rgba(48,207,121,.35);
+      }
+
+      .ai-badges {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .ai-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        background: rgba(60,60,67,.08);
+        color: #111;
+        border: 1px solid rgba(0,0,0,.06);
+      }
+
+      .ai-badge.positive {
+        background: rgba(48,207,121,.12);
+        color: #0b6e45;
+        border-color: rgba(48,207,121,.24);
+      }
+
+      .ai-badge.neutral {
+        background: rgba(60,60,67,.08);
+      }
+
+      .ai-section {
+        border-top: 1px solid rgba(0,0,0,.08);
+        padding-top: 8px;
+        margin-top: 8px;
+      }
+
+      .ai-section details {
+        border: 1px solid rgba(0,0,0,.06);
+        border-radius: 10px;
+        background: rgba(255,255,255,.6);
+        padding: 8px 10px;
+      }
+
+      .ai-section summary {
+        cursor: pointer;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-weight: 600;
+      }
+
+      .ai-section summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .ai-list {
+        margin: 6px 0 0;
+        padding-left: 16px;
+      }
+
+      .ai-list li {
+        margin: 6px 0;
+        color: #333;
+      }
+
+      .ai-tag {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 8px;
+        background: #f0f2f4;
+        margin-right: 4px;
+      }
+
+      /* 分析结果V2样式 */
+      .analyze-wrap {
+        display: block;
+      }
+
+      .analyze-kpis {
+        display: flex;
+        gap: 10px;
+        margin: 8px 0 12px;
+      }
+
+      .analyze-kpi {
+        flex: 1;
+        background: rgba(255,255,255,.75);
+        border: 1px solid rgba(0,0,0,.08);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.12);
+        backdrop-filter: saturate(180%) blur(12px);
+        min-height: 64px;
+      }
+
+      .kpi-label {
+        font-size: 12px;
+        color: #666;
+      }
+
+      .kpi-value {
+        font-size: 20px;
+        font-weight: 700;
+        color: #111;
+        margin-top: 2px;
+      }
+
+      .analyze-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .govern-cluster {
+        background: rgba(255,255,255,.85);
+        border: 1px solid rgba(0,0,0,.08);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: 0 8px 22px rgba(0,0,0,.14);
+      }
+
+      .cluster-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .cluster-title {
+        font-weight: 700;
+        color: #111;
+        font-size: 13px;
+      }
+
+      .cluster-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      .cluster-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .cluster-tag {
+        background: #f1f3f5;
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+      }
+
+      .queue-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 12px 0;
+        padding: 10px;
+        border: 1px solid rgba(0,0,0,.08);
+        border-radius: 10px;
+        background: rgba(255,255,255,.75);
+        box-shadow: 0 6px 16px rgba(0,0,0,.10);
+      }
+
+      .queue-stats {
+        font-size: 12px;
+        color: #555;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .queue-stats .sep {
+        opacity: .6;
+      }
+
+      .queue-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      .flomo-button.btn-compact {
+        padding: 6px 10px;
+        font-size: 12px;
+        box-shadow: 0 1px 4px rgba(0,0,0,.12);
+      }
+
+      .flomo-button.secondary.btn-compact {
+        background: rgba(60,60,67,.08);
+        color: #111;
+        box-shadow: 0 1px 4px rgba(0,0,0,.10);
+      }
+
+      /* 健康度颜色映射 */
+      .health-good {
+        color: #2aa567;
+      }
+
+      .health-medium {
+        color: #f5a623;
+      }
+
+      .health-low {
+        color: #e85d75;
+      }
+
+      /* 暗色模式支持 */
+      @media (prefers-color-scheme: dark) {
+        .ai-title {
+          color: #eaeaea;
+        }
+
+        .ai-badge {
+          color: #eaeaea;
+          background: rgba(255,255,255,.06);
+          border-color: rgba(255,255,255,.12);
+        }
+
+        .ai-section {
+          border-top-color: rgba(255,255,255,.08);
+        }
+
+        .ai-section details {
+          background: rgba(255,255,255,.06);
+          border-color: rgba(255,255,255,.12);
+        }
+
+        .ai-list li {
+          color: #e6e6e6;
+        }
+
+        .ai-tag {
+          background: rgba(255,255,255,.08);
+        }
+
+        .analyze-kpi,
+        .govern-cluster,
+        .queue-bar {
+          background: rgba(28,28,30,.72);
+          border-color: rgba(255,255,255,.08);
+          box-shadow: 0 8px 22px rgba(0,0,0,.45);
+        }
+
+        .kpi-label {
+          color: #aaa;
+        }
+
+        .kpi-value,
+        .cluster-title {
+          color: #eaeaea;
+        }
+
+        .cluster-tag {
+          background: rgba(255,255,255,.08);
+          color: #eaeaea;
+        }
+
+        .queue-stats {
+          color: #cfcfcf;
+        }
       }
     `;
   }

@@ -162,14 +162,17 @@ window.FlomoUI.ConfidenceSlider = class ConfidenceSlider {
   static setupEventListeners(instance) {
     const { elements, onChange } = instance;
 
-    // 滑块变化
+    // 滑块变化 - 优化版本
     if (elements.slider) {
       elements.slider.addEventListener('input', () => {
-        instance.value = parseInt(elements.slider.value);
-        this.updateSlider(instance);
-        
-        if (onChange) {
-          onChange(instance.value);
+        const newValue = parseInt(elements.slider.value);
+        if (newValue !== instance.value) {
+          instance.value = newValue;
+          this.updateSliderImmediate(instance);
+
+          if (onChange) {
+            onChange(instance.value);
+          }
         }
       });
     }
@@ -206,36 +209,59 @@ window.FlomoUI.ConfidenceSlider = class ConfidenceSlider {
   }
 
   /**
-   * 更新滑块显示
+   * 立即更新滑块显示（无延迟版本）
    * @param {Object} instance - 滑块实例
    */
-  static updateSlider(instance) {
+  static updateSliderImmediate(instance) {
     const { elements, value, min, max } = instance;
     const percentage = ((value - min) / (max - min)) * 100;
 
-    // 更新数值显示
+    // 立即更新关键视觉元素
     if (elements.valueDisplay) {
       elements.valueDisplay.textContent = value;
     }
 
-    // 更新填充条
     if (elements.fill) {
       elements.fill.style.width = `${percentage}%`;
     }
 
-    // 更新统计显示
     if (elements.currentThreshold) {
       elements.currentThreshold.textContent = `${value}%`;
     }
 
-    // 更新预设按钮状态
-    elements.presetBtns?.forEach(btn => {
-      const btnValue = parseInt(btn.dataset.value);
-      btn.classList.toggle('active', btnValue === value);
-    });
+    // 延迟更新非关键元素
+    this._deferredUpdate(instance);
+  }
 
-    // 更新筛选计数（如果有数据的话）
-    this.updateFilteredCount(instance);
+  /**
+   * 更新滑块显示（兼容性版本）
+   * @param {Object} instance - 滑块实例
+   */
+  static updateSlider(instance) {
+    this.updateSliderImmediate(instance);
+  }
+
+  /**
+   * 延迟更新非关键元素
+   * @param {Object} instance - 滑块实例
+   */
+  static _deferredUpdate(instance) {
+    if (this._updateTimeout) {
+      clearTimeout(this._updateTimeout);
+    }
+
+    this._updateTimeout = setTimeout(() => {
+      const { elements, value } = instance;
+
+      // 更新预设按钮状态
+      elements.presetBtns?.forEach(btn => {
+        const btnValue = parseInt(btn.dataset.value);
+        btn.classList.toggle('active', btnValue === value);
+      });
+
+      // 更新筛选计数（如果有数据的话）
+      this.updateFilteredCount(instance);
+    }, 50); // 50ms延迟，平衡性能和用户体验
   }
 
   /**
