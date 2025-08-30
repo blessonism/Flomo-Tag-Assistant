@@ -784,53 +784,272 @@ window.FlomoUI.Styles = class Styles {
         100% { width: 0%; margin-left: 100%; }
       }
 
-      /* 推荐结果样式 */
-      .flomo-recommendations-header {
+      /* Apple风格推荐标签界面 */
+      .recommendations-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin: 16px 0 8px;
-        font-weight: 500;
+        margin: 0 0 16px 0;
+        padding: 0;
       }
 
-      .flomo-suggestions-grid {
+      .header-title {
+        font-size: 17px;
+        font-weight: 600;
+        color: #1d1d1f;
+        margin: 0;
+        letter-spacing: -0.022em;
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .recommendations-body {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      /* 标签组样式 */
+      .tag-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .tag-group-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+
+      .group-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .library-indicator {
+        background: #34c759;
+        box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.2);
+      }
+
+      .ai-indicator {
+        background: #007aff;
+        box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.2);
+      }
+
+      .group-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1d1d1f;
+        letter-spacing: -0.016em;
+      }
+
+      /* 标签网格 */
+      .tag-grid {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        margin: 8px 0;
+        gap: 8px;
       }
 
-      .flomo-tag-suggestion {
+      /* 标签项 - Apple风格 */
+      .tag-item {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        padding: 4px 8px;
-        background: #f8f9fa;
-        border: 1px solid #e9ecef;
-        border-radius: 16px;
-        font-size: 12px;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        background: rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 400;
+        color: #1d1d1f;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        min-height: 36px;
+        box-sizing: border-box;
       }
 
-      .flomo-tag-suggestion:hover {
-        background: #e9ecef;
-        border-color: #ced4da;
+      .tag-item:hover {
+        background: rgba(255, 255, 255, 0.95);
+        border-color: rgba(0, 0, 0, 0.1);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
       }
 
-      .flomo-tag-suggestion.selected {
+      .tag-item.selected {
         background: var(--accent);
         border-color: var(--accent);
         color: white;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(48, 207, 121, 0.4);
       }
 
-      .flomo-tag-text {
+      .tag-item.selected .tag-score {
+        background: rgba(255, 255, 255, 0.25);
+        color: white;
+      }
+
+      /* 标签库匹配标签样式 */
+      .library-tag {
+        border-left: 3px solid #34c759;
+        background: rgba(52, 199, 89, 0.04);
+      }
+
+      .library-tag:hover {
+        background: rgba(52, 199, 89, 0.08);
+        border-left-color: #30d158;
+      }
+
+      /* AI生成标签样式 */
+      .ai-tag {
+        border-left: 3px solid #007aff;
+        background: rgba(0, 122, 255, 0.04);
+      }
+
+      .ai-tag:hover {
+        background: rgba(0, 122, 255, 0.08);
+        border-left-color: #0984ff;
+      }
+
+      /* 标签名称和分数 */
+      .tag-name {
         font-weight: 500;
+        letter-spacing: -0.012em;
+        flex: 1;
       }
 
-      .flomo-tag-confidence {
-        font-size: 10px;
-        opacity: 0.8;
+      .tag-score {
+        font-size: 12px;
+        font-weight: 600;
+        color: #8e8e93;
+        background: rgba(142, 142, 147, 0.1);
+        padding: 2px 6px;
+        border-radius: 6px;
+        min-width: 24px;
+        text-align: center;
+        letter-spacing: -0.008em;
+      }
+
+      /* 按钮样式 - Apple风格 */
+      .btn-primary {
+        background: var(--accent);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        letter-spacing: -0.012em;
+      }
+
+      .btn-primary:hover {
+        background: #2cb96a;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(48, 207, 121, 0.3);
+      }
+
+      .btn-primary:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 6px rgba(48, 207, 121, 0.2);
+      }
+
+      .btn-secondary {
+        background: rgba(0, 0, 0, 0.03);
+        color: #1d1d1f;
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        letter-spacing: -0.012em;
+      }
+
+      .btn-secondary:hover {
+        background: rgba(0, 0, 0, 0.06);
+        border-color: rgba(0, 0, 0, 0.1);
+        transform: translateY(-1px);
+      }
+
+      .btn-secondary:active {
+        transform: translateY(0);
+      }
+
+      .btn-secondary.disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .btn-secondary.disabled:hover {
+        background: rgba(0, 0, 0, 0.03);
+        border-color: rgba(0, 0, 0, 0.06);
+        transform: none;
+      }
+
+      /* 暗色模式适配 */
+      @media (prefers-color-scheme: dark) {
+        .header-title,
+        .group-title,
+        .tag-name {
+          color: #f2f2f7;
+        }
+
+        .tag-item {
+          background: rgba(28, 28, 30, 0.8);
+          border-color: rgba(255, 255, 255, 0.06);
+          color: #f2f2f7;
+        }
+
+        .tag-item:hover {
+          background: rgba(28, 28, 30, 0.95);
+          border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .library-tag {
+          background: rgba(52, 199, 89, 0.08);
+        }
+
+        .library-tag:hover {
+          background: rgba(52, 199, 89, 0.12);
+        }
+
+        .ai-tag {
+          background: rgba(0, 122, 255, 0.08);
+        }
+
+        .ai-tag:hover {
+          background: rgba(0, 122, 255, 0.12);
+        }
+
+        .tag-score {
+          color: #98989d;
+          background: rgba(152, 152, 157, 0.1);
+        }
+
+        .btn-secondary {
+          background: rgba(255, 255, 255, 0.03);
+          color: #f2f2f7;
+          border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .btn-secondary:hover {
+          background: rgba(255, 255, 255, 0.06);
+          border-color: rgba(255, 255, 255, 0.1);
+        }
       }
 
       .flomo-empty-state {
@@ -1720,6 +1939,345 @@ window.FlomoUI.Styles = class Styles {
 
         .queue-stats {
           color: #cfcfcf;
+        }
+      }
+
+      /* Apple风格推荐标签流 - 单一化设计 */
+      .rec-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(0,0,0,.05);
+      }
+
+      .rec-title {
+        font-size: 17px;
+        font-weight: 590;
+        color: #1d1d1f;
+        letter-spacing: -0.022em;
+        line-height: 1.2;
+      }
+
+      .rec-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .rec-btn {
+        appearance: none;
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 510;
+        padding: 6px 12px;
+        border-radius: 8px;
+        transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        letter-spacing: -0.01em;
+      }
+
+      .rec-btn-ghost {
+        color: #30CF79;
+        background: rgba(48, 207, 121, 0.04);
+        border: 1px solid rgba(48, 207, 121, 0.12);
+      }
+
+      .rec-btn-ghost:hover {
+        background: rgba(48, 207, 121, 0.08);
+        border-color: rgba(48, 207, 121, 0.2);
+        transform: translateY(-0.5px);
+      }
+
+      .rec-btn-primary {
+        color: white;
+        background: #30CF79;
+        border: 1px solid #30CF79;
+        box-shadow: 0 1px 3px rgba(48, 207, 121, 0.25);
+      }
+
+      .rec-btn-primary:hover {
+        background: #28a745;
+        border-color: #28a745;
+        transform: translateY(-0.5px);
+        box-shadow: 0 2px 6px rgba(48, 207, 121, 0.3);
+      }
+
+      .rec-btn-primary:active {
+        transform: translateY(0);
+        box-shadow: 0 1px 2px rgba(48, 207, 121, 0.2);
+      }
+
+      .rec-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+
+      /* 推荐标签流布局 */
+      .rec-flow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: stretch;
+        margin: 0;
+        padding: 0;
+      }
+
+      /* 推荐标签项 - 渐进式视觉权重 + 左侧色彩边线系统 */
+      .rec-tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 14px;
+        background: rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        border-radius: 12px;
+        border-left: 4px solid transparent; /* 为左侧边线预留空间 */
+        cursor: pointer;
+        transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        position: relative;
+        min-height: 40px;
+        box-sizing: border-box;
+      }
+
+      /* 标签库标签 - 深绿色左边线 */
+      .rec-tag[data-source="library"] {
+        border-left-color: #28a745; /* 深绿色表示已验证/已存在 */
+        background: rgba(40, 167, 69, 0.02);
+      }
+
+      /* AI生成标签 - 浅绿色左边线 */
+      .rec-tag[data-source="generated"] {
+        border-left-color: #B8F2D0; /* 浅绿色表示新建议/待验证 */
+        background: rgba(184, 242, 208, 0.02);
+      }
+
+      /* 视觉权重层级 - 基于置信度的渐进式设计 */
+      .rec-tag[data-weight="2"] {
+        /* 高相关性 - 最显眼 */
+        background: rgba(255, 255, 255, 0.95);
+        border-color: rgba(0, 0, 0, 0.08);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        font-weight: 590;
+        font-size: 15px;
+        padding: 12px 16px;
+        min-height: 44px;
+      }
+
+      .rec-tag[data-weight="1"] {
+        /* 中等相关性 - 标准样式 */
+        background: rgba(255, 255, 255, 0.85);
+        border-color: rgba(0, 0, 0, 0.06);
+        font-weight: 510;
+        font-size: 14px;
+      }
+
+      .rec-tag[data-weight="0"] {
+        /* 低相关性 - 弱化显示 */
+        background: rgba(255, 255, 255, 0.65);
+        border-color: rgba(0, 0, 0, 0.04);
+        font-weight: 400;
+        font-size: 13px;
+        opacity: 0.8;
+        padding: 8px 12px;
+        min-height: 36px;
+      }
+
+      /* 悬浮状态 */
+      .rec-tag:hover {
+        background: rgba(255, 255, 255, 0.98);
+        border-color: rgba(0, 0, 0, 0.12);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      }
+
+      .rec-tag[data-weight="2"]:hover {
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        transform: translateY(-1.5px);
+      }
+
+      .rec-tag[data-weight="0"]:hover {
+        opacity: 1;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      }
+
+      /* 选中状态 - 使用绿色主题 */
+      .rec-tag.selected {
+        background: #30CF79;
+        border-color: #30CF79;
+        border-left-color: #30CF79; /* 选中时边线也变为主题色 */
+        color: white;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(48, 207, 121, 0.4);
+      }
+
+      .rec-tag.selected .rec-tag-indicator {
+        background: rgba(255, 255, 255, 0.25);
+        color: white;
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+
+      /* 标签内容布局 */
+      .rec-tag-content {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+      }
+
+      .rec-tag-name {
+        font-weight: inherit;
+        color: inherit;
+        letter-spacing: -0.01em;
+        line-height: 1.3;
+      }
+
+      /* 标签库指示器 - 极简化 */
+      .rec-tag-indicator {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        background: rgba(52, 199, 89, 0.1);
+        color: #34c759;
+        border-radius: 50%;
+        font-size: 10px;
+        font-weight: 700;
+        border: 1px solid rgba(52, 199, 89, 0.2);
+        flex-shrink: 0;
+      }
+
+      /* 置信度指示器 - 隐式设计 */
+      .rec-tag-relevance {
+        position: absolute;
+        top: -1px;
+        right: -1px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: transparent;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+      }
+
+      /* 仅在调试时显示置信度（可通过开发者工具查看） */
+      .rec-tag:hover .rec-tag-relevance {
+        opacity: 0; /* 保持隐藏，Apple不会显示这种技术指标 */
+      }
+
+      /* 底部提示文字 */
+      .rec-hint {
+        font-size: 12px;
+        color: #8e8e93;
+        text-align: center;
+        margin-top: 12px;
+        line-height: 1.4;
+        letter-spacing: -0.005em;
+      }
+
+      /* 空状态 */
+      .empty-recommendations {
+        text-align: center;
+        color: #8e8e93;
+        padding: 32px 16px;
+        font-size: 15px;
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+
+      /* 暗色模式适配 */
+      @media (prefers-color-scheme: dark) {
+        .rec-title {
+          color: #f2f2f7;
+        }
+
+        .rec-header {
+          border-bottom-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .rec-btn-ghost {
+          color: #0a84ff;
+          background: rgba(10, 132, 255, 0.08);
+          border-color: rgba(10, 132, 255, 0.15);
+        }
+
+        .rec-btn-ghost:hover {
+          background: rgba(10, 132, 255, 0.12);
+          border-color: rgba(10, 132, 255, 0.25);
+        }
+
+        .rec-btn-primary {
+          background: #0a84ff;
+          border-color: #0a84ff;
+        }
+
+        .rec-btn-primary:hover {
+          background: #0056cc;
+          border-color: #0056cc;
+        }
+
+        .rec-tag {
+          background: rgba(28, 28, 30, 0.8);
+          border-color: rgba(255, 255, 255, 0.06);
+          color: #f2f2f7;
+        }
+
+        .rec-tag[data-weight="2"] {
+          background: rgba(28, 28, 30, 0.95);
+          border-color: rgba(255, 255, 255, 0.08);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .rec-tag[data-weight="1"] {
+          background: rgba(28, 28, 30, 0.85);
+          border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .rec-tag[data-weight="0"] {
+          background: rgba(28, 28, 30, 0.65);
+          border-color: rgba(255, 255, 255, 0.04);
+        }
+
+        .rec-tag:hover {
+          background: rgba(28, 28, 30, 0.98);
+          border-color: rgba(255, 255, 255, 0.12);
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .rec-tag[data-weight="2"]:hover {
+          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .rec-tag-indicator {
+          background: rgba(52, 199, 89, 0.15);
+          border-color: rgba(52, 199, 89, 0.3);
+        }
+
+        .rec-hint,
+        .empty-recommendations {
+          color: #98989d;
+        }
+      }
+
+      /* 减少动画偏好 */
+      @media (prefers-reduced-motion: reduce) {
+        .rec-tag,
+        .rec-btn {
+          transition: none;
+        }
+
+        .rec-tag:hover,
+        .rec-btn:hover {
+          transform: none;
         }
       }
     `;

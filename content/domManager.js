@@ -251,4 +251,7 @@ class DOMManager { // eslint-disable-line no-unused-vars
   }
 }
 
-console.log('DOMManager Facade 已加载');
+// 暴露到全局，保持向后兼容性
+window.DOMManager = DOMManager;
+
+console.log('DOMManager Facade 已加载并暴露到全局');

@@ -40,10 +40,16 @@ window.FlomoDOM.NotesCollector = class NotesCollector {
 
     // 查找带有选中状态的元素
     const selectedElements = window.FlomoDOM.SelectorManager.findGlobalElements('selected');
-    
+
     selectedElements.forEach(element => {
-      // 向上查找笔记容器
-      const noteElement = this.findNoteContainer(element);
+      // 对于已经是笔记容器的元素，直接使用
+      let noteElement = element;
+
+      // 如果不是笔记容器，向上查找
+      if (!window.FlomoDOM.SelectorManager.matches(element, 'note')) {
+        noteElement = this.findNoteContainer(element);
+      }
+
       if (noteElement && !seen.has(noteElement)) {
         seen.add(noteElement);
         const noteData = window.FlomoDOM.NoteExtractor.extract(noteElement);
@@ -52,6 +58,12 @@ window.FlomoDOM.NotesCollector = class NotesCollector {
         }
       }
     });
+
+    // 如果没有找到选中的笔记，尝试使用SelectionController的数据
+    if (selectedNotes.length === 0 && window.FlomoUI?.SelectionController?.selectedNotes) {
+      const controllerNotes = Array.from(window.FlomoUI.SelectionController.selectedNotes.values());
+      selectedNotes.push(...controllerNotes);
+    }
 
     return selectedNotes;
   }

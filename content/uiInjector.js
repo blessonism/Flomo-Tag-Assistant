@@ -238,14 +238,19 @@ class UIInjector { // eslint-disable-line no-unused-vars
    */
   static async getRecommendations(noteContent, existingTags, options = {}) {
     try {
-      const response = await chrome.runtime.sendMessage({
-        type: 'GET_TAG_RECOMMENDATIONS',
-        data: {
-          noteContent,
-          existingTags,
-          options
-        }
-      });
+      const response = await Promise.race([
+        chrome.runtime.sendMessage({
+          type: 'GET_TAG_RECOMMENDATIONS',
+          data: {
+            noteContent,
+            existingTags,
+            options
+          }
+        }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('获取推荐超时')), 60000) // AI推荐可能需要更长时间
+        )
+      ]);
       return response;
     } catch (error) {
       console.error('获取推荐失败:', error);
@@ -258,10 +263,15 @@ class UIInjector { // eslint-disable-line no-unused-vars
    */
   static async analyzeTags(tags, options = {}) {
     try {
-      const response = await chrome.runtime.sendMessage({
-        type: 'ANALYZE_TAGS_V2',
-        data: { tags, options }
-      });
+      const response = await Promise.race([
+        chrome.runtime.sendMessage({
+          type: 'ANALYZE_TAGS_V2',
+          data: { tags, options }
+        }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('分析标签超时')), 30000)
+        )
+      ]);
       return response;
     } catch (error) {
       console.error('分析标签失败:', error);
@@ -316,5 +326,8 @@ class UIInjector { // eslint-disable-line no-unused-vars
     };
   }
 }
+
+// 挂载到全局命名空间供其他模块访问
+window.UIInjector = UIInjector;
 
 console.log('UIInjector Facade 已加载');

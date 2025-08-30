@@ -294,7 +294,12 @@ window.FlomoDOM.TagEditor = class TagEditor {
    */
   static async getInsertPrefix() {
     try {
-      const response = await chrome.runtime.sendMessage({ type: 'GET_CONFIG' });
+      const response = await Promise.race([
+        chrome.runtime.sendMessage({ type: 'GET_CONFIG' }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('获取配置超时')), 5000)
+        )
+      ]);
       const config = response?.data || response || {};
       const mode = config.tagInsertMode || 'same_line';
       return mode === 'newline' ? '\n' : ' ';
@@ -312,7 +317,12 @@ window.FlomoDOM.TagEditor = class TagEditor {
    */
   static async handleAutoExit(noteElement, inputElement) {
     try {
-      const response = await chrome.runtime.sendMessage({ type: 'GET_CONFIG' });
+      const response = await Promise.race([
+        chrome.runtime.sendMessage({ type: 'GET_CONFIG' }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('获取配置超时')), 5000)
+        )
+      ]);
       const config = response?.data || response || {};
       const autoExit = config.autoExitAfterInsert !== false; // 默认 true
       

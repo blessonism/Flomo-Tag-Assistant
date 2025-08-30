@@ -41,6 +41,35 @@ class OpenAIService {
   }
 
   /**
+   * 获取服务状态
+   * @returns {Object} 服务状态信息
+   */
+  static async getStatus() {
+    try {
+      const config = await StorageManager.getConfig();
+      const apiKey = await StorageManager.getApiKey();
+      
+      return {
+        ready: !!(this.rateLimiter && apiKey && config),
+        hasApiKey: !!apiKey,
+        hasRateLimiter: !!this.rateLimiter,
+        hasConfig: !!config,
+        initialized: !!this.rateLimiter
+      };
+    } catch (error) {
+      console.error('获取OpenAI服务状态失败:', error);
+      return {
+        ready: false,
+        hasApiKey: false,
+        hasRateLimiter: false,
+        hasConfig: false,
+        initialized: false,
+        error: error.message
+      };
+    }
+  }
+
+  /**
    * 验证API密钥
    */
   static async validateApiKey(apiKey = null) {
@@ -423,23 +452,11 @@ ${statsLines}
     const config = await StorageManager.getConfig();
     const apiKey = await StorageManager.getApiKey();
 
-    console.log('=== API调用开始 ===');
-    console.log('配置信息:', {
-      hasConfig: !!config,
-      hasApiKey: !!apiKey,
-      apiKeyLength: apiKey ? apiKey.length : 0,
-      apiKeyStart: apiKey ? apiKey.substring(0, 7) + '...' : '无',
-      endpoint: config.apiEndpoint || this.DEFAULT_CONFIG.apiEndpoint,
-      model: options.model || config.model || this.DEFAULT_CONFIG.model
-    });
-
     if (!apiKey) {
-      console.error('❌ API密钥未找到');
       throw new Error('API密钥未配置，请在扩展设置中配置OpenAI API密钥');
     }
 
     if (!config.apiEndpoint && !this.DEFAULT_CONFIG.apiEndpoint) {
-      console.error('❌ API端点未配置');
       throw new Error('API端点未配置');
     }
 
@@ -471,24 +488,15 @@ ${statsLines}
       body: JSON.stringify(requestBody)
     });
 
-    console.log('Chat completions响应:', {
-      ok: response.ok,
-      status: response.status,
-      statusText: response.statusText
-    });
-
     if (!response.ok) {
       let errorData;
       try {
         errorData = await response.json();
-        console.error('API错误响应:', errorData);
       } catch (parseError) {
-        console.error('无法解析错误响应:', parseError);
         errorData = {};
       }
 
       const errorMessage = `API调用失败: ${response.status} ${errorData.error?.message || response.statusText}`;
-      console.error('抛出错误:', errorMessage);
       throw new Error(errorMessage);
     }
 
@@ -508,13 +516,6 @@ ${statsLines}
     const config = await StorageManager.getConfig();
     const url = (config.apiEndpoint || this.DEFAULT_CONFIG.apiEndpoint) + endpoint;
 
-    console.log('发起API请求:', {
-      url,
-      method: options.method || 'GET',
-      hasBody: !!options.body,
-      headers: options.headers ? Object.keys(options.headers) : []
-    });
-
     const requestOptions = {
       ...options,
       signal: AbortSignal.timeout(config.timeout || this.DEFAULT_CONFIG.timeout)
@@ -522,23 +523,8 @@ ${statsLines}
 
     try {
       const response = await fetch(url, requestOptions);
-
-      console.log('API响应状态:', {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok,
-        headers: Object.fromEntries(response.headers.entries())
-      });
-
       return response;
     } catch (error) {
-      console.error('API请求失败:', {
-        error: error.message,
-        name: error.name,
-        url,
-        options: requestOptions
-      });
-
       if (error.name === 'AbortError') {
         throw new Error('请求超时，请检查网络连接');
       }

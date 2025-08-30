@@ -15,12 +15,15 @@ importScripts(
   'governanceQueue.js',
   'cacheManager.js',
   'batchProcessor.js',
-  'errorHandler.js'
+  'errorHandler.js',
+  'handlers/TagLibraryHandler.js'
 );
 
 class BackgroundManager {
   constructor() {
     this.messageHandlers = new Map();
+    this.tagLibraryHandler = new TagLibraryHandler();
+    this.startTime = Date.now();
     this.setupMessageHandlers();
     this.setupLifecycleHandlers();
   }
@@ -54,9 +57,18 @@ class BackgroundManager {
     // 页面变化通知（内容脚本非阻塞上报）
     this.messageHandlers.set('PAGE_CHANGED', this.handlePageChanged.bind(this));
 
-    // 用户标签库持久化
+    // 用户标签库持久化（旧版本兼容）
     this.messageHandlers.set('GET_USER_TAGS', this.handleGetUserTags.bind(this));
     this.messageHandlers.set('SAVE_USER_TAGS', this.handleSaveUserTags.bind(this));
+
+    // 新一代标签库管理
+    this.messageHandlers.set('GET_TAG_LIBRARY', this.handleGetTagLibrary.bind(this));
+    this.messageHandlers.set('SAVE_TAG_LIBRARY', this.handleSaveTagLibrary.bind(this));
+    this.messageHandlers.set('BACKUP_TAG_LIBRARY', this.handleBackupTagLibrary.bind(this));
+    this.messageHandlers.set('RESTORE_TAG_LIBRARY', this.handleRestoreTagLibrary.bind(this));
+    this.messageHandlers.set('SYNC_TAG_USAGE', this.handleSyncTagUsage.bind(this));
+    this.messageHandlers.set('SEARCH_TAGS', this.handleSearchTags.bind(this));
+    this.messageHandlers.set('GET_TAG_SUGGESTIONS', this.handleGetTagSuggestions.bind(this));
 
     // 标签分析V2（MVP）
     this.messageHandlers.set('ANALYZE_TAGS_V2', this.handleAnalyzeTagsV2.bind(this));
@@ -73,6 +85,38 @@ class BackgroundManager {
 
     // 诊断：简单 PING
     this.messageHandlers.set('PING', async ()=>'pong');
+
+    // Service Worker唤醒（增强版）
+    this.messageHandlers.set('WAKE_UP', async (data) => {
+      const timestamp = new Date().toISOString();
+      const attempt = data?.attempt || 1;
+
+      console.log(`[BG] Service Worker已唤醒 (尝试 ${attempt})`, {
+        timestamp,
+        uptime: Date.now() - (this.startTime || Date.now()),
+        memoryUsage: this.getMemoryUsage()
+      });
+
+      // 确保关键服务已初始化
+      await this.ensureServicesReady();
+
+      return {
+        status: 'awake',
+        timestamp,
+        attempt,
+        services: {
+          openai: !!this.openaiService,
+          storage: !!chrome.storage,
+          tagLibrary: !!this.tagLibraryHandler
+        }
+      };
+    });
+
+    // Service Worker保活
+    this.messageHandlers.set('KEEP_ALIVE', async () => {
+      // 静默处理，不输出日志
+      return 'alive';
+    });
   }
 
   /**
@@ -91,11 +135,43 @@ class BackgroundManager {
       OpenAIService.initialize().catch(err=>console.warn('OpenAI init failed (startup):', err?.message));
     });
 
-    // 消息监听
+    // 消息监听 - 修复异步响应问题
     console.log('[BG] service worker initialized');
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-      this.handleMessage(message, sender, sendResponse);
+      // 使用异步包装器确保正确处理异步响应
+      (async () => {
+        try {
+          await this.handleMessage(message, sender, sendResponse);
+        } catch (error) {
+          console.error('[BG] Message handler error:', error);
+          // 确保即使出错也要发送响应
+          sendResponse({ 
+            success: false, 
+            error: error.message || '处理消息时发生未知错误' 
+          });
+        }
+      })();
+      
       return true; // 保持消息通道开放用于异步响应
+    });
+
+    // 长连接端口（用于在重任务期间保持唤醒）
+    chrome.runtime.onConnect.addListener((port) => {
+      try {
+        if (port?.name === 'KEEP_ALIVE_PORT') {
+          console.log('[BG] KEEP_ALIVE_PORT connected');
+          port.onMessage.addListener((msg) => {
+            if (msg?.type === 'PING') {
+              port.postMessage({ type: 'PONG', ts: Date.now() });
+            }
+          });
+          port.onDisconnect.addListener(() => {
+            console.log('[BG] KEEP_ALIVE_PORT disconnected');
+          });
+        }
+      } catch (e) {
+        console.warn('[BG] onConnect error:', e?.message);
+      }
     });
   }
 
@@ -148,109 +224,61 @@ class BackgroundManager {
   async handleMessage(message, sender, sendResponse) {
     try {
       const { type, data } = message;
-      console.log('[BG] onMessage:', type, { from: sender?.tab?.url || 'unknown' });
-
+      
       if (!this.messageHandlers.has(type)) {
         throw new Error(`Unknown message type: ${type}`);
       }
 
       const handler = this.messageHandlers.get(type);
       const result = await handler(data, sender);
-      const safeStringify = (v)=>{ try { return typeof v === 'string' ? v : JSON.stringify(v); } catch { return '[Unserializable]'; } };
-      console.log('[BG] respond:', type, safeStringify(result));
 
       sendResponse({ success: true, data: result });
     } catch (error) {
-      console.error('[BG] respond:', message?.type, { ok: false, error: error?.message });
+      console.error(`[BG] ${message?.type} failed:`, error.message);
       ErrorHandler.logError(error, 'handleMessage', { messageType: message.type });
       sendResponse({ success: false, error: error.message });
     }
   }
 
   /**
-   * 处理标签推荐请求
+   * 处理标签推荐请求 - 简化版
+   * 需求1：从现有标签库匹配3个最符合的标签
+   * 需求2：AI生成3个不在标签库中的新标签
    */
   async handleGetTagRecommendations(data) {
     try {
       const { notes, existingTags, options = {} } = data;
-
-      if (!notes || !existingTags) {
-        throw new Error('Missing required parameters: notes or existingTags');
+      
+      if (!notes || !existingTags || notes.length === 0) {
+        throw new Error('缺少笔记内容或现有标签库');
       }
 
-      const allRecommendations = [];
+      const combinedContent = notes.map(note => note.content || '').join('\n');
 
-      for (const note of notes) {
-        const contentHash = CacheManager.generateContentHash(note.content);
-
-        // 检查缓存
-        const cachedResult = await CacheManager.getCachedRecommendations(
-          contentHash,
-          existingTags,
-          options
-        );
-
-        if (cachedResult) {
-          allRecommendations.push({
-            noteId: note.id,
-            recommendations: cachedResult
-          });
-          continue;
-        }
-
-        // 调用OpenAI API进行分析
-        const recommendations = await OpenAIService.getTagRecommendations(
-          note.content,
-          existingTags,
-          options
-        );
-
-        // 缓存结果
-        await CacheManager.cacheRecommendations(
-          contentHash,
-          existingTags,
-          recommendations,
-          options
-        );
-
-        allRecommendations.push({
-          noteId: note.id,
-          recommendations
-        });
+      // 确保OpenAI服务可用
+      const openaiStatus = await OpenAIService.getStatus();
+      if (!openaiStatus.ready) {
+        await OpenAIService.initialize();
       }
 
-      // 新：将 per-note 的分级结果“合并”为整体两桶，便于 UI 展示
-      const merged = { inLibrary: [], outOfLibrary: [] };
-      for (const item of allRecommendations) {
-        const rec = item.recommendations;
-        if (Array.isArray(rec)) {
-          // 兼容老返回，直接合并到 inLibrary
-          merged.inLibrary.push(...rec);
-        } else {
-          merged.inLibrary.push(...(rec.inLibrary || []));
-          merged.outOfLibrary.push(...(rec.outOfLibrary || []));
+      // 调用OpenAI获取推荐
+      const recommendations = await OpenAIService.getTagRecommendations(
+        combinedContent,
+        existingTags,
+        {
+          inLibraryCount: 3,
+          outOfLibraryCount: 3,
+          confidenceThreshold: options.confidenceThreshold || 0.7
         }
-      }
-
-      // 简单去重（按 tag）并按置信度排序
-      const dedup = (arr)=>{
-        const map=new Map();
-        for(const r of arr){
-          if(!r || !r.tag) continue;
-          const e=map.get(r.tag);
-          if(!e || (r.confidence||0)>(e.confidence||0)) map.set(r.tag,r);
-        }
-        return Array.from(map.values()).sort((a,b)=> (b.confidence||0)-(a.confidence||0));
-      };
+      );
 
       return {
-        byNote: allRecommendations,
-        inLibrary: dedup(merged.inLibrary).slice(0, (data.options?.inLibraryCount)||3),
-        outOfLibrary: dedup(merged.outOfLibrary).slice(0, (data.options?.outLibraryCount)||3)
+        inLibrary: recommendations.inLibrary || [],
+        outOfLibrary: recommendations.outOfLibrary || []
       };
+      
     } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleGetTagRecommendations');
-      throw new Error(info.message || '获取标签推荐失败');
+      throw new Error(`AI推荐失败: ${error.message}`);
     }
   }
 
@@ -486,7 +514,6 @@ class BackgroundManager {
   async handlePageChanged(data, sender) {
     try {
       const pageType = data?.pageType || 'unknown';
-      console.log('[BG] PAGE_CHANGED:', pageType, 'from', sender?.tab?.id);
       // 可在此处执行按页面类型的预热/缓存逻辑
       return { ok: true, pageType };
     } catch (e) {
@@ -561,6 +588,57 @@ class BackgroundManager {
       const info = ErrorHandler.handleError(error, 'handleSaveUserTags');
       throw new Error(info?.message || '保存用户标签失败');
     }
+  }
+
+  // ==================== 新一代标签库管理 ====================
+
+  /**
+   * 获取标签库
+   */
+  async handleGetTagLibrary(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'GET_TAG_LIBRARY', data }, null);
+  }
+
+  /**
+   * 保存标签库
+   */
+  async handleSaveTagLibrary(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'SAVE_TAG_LIBRARY', data }, null);
+  }
+
+  /**
+   * 备份标签库
+   */
+  async handleBackupTagLibrary(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'BACKUP_TAG_LIBRARY', data }, null);
+  }
+
+  /**
+   * 恢复标签库
+   */
+  async handleRestoreTagLibrary(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'RESTORE_TAG_LIBRARY', data }, null);
+  }
+
+  /**
+   * 同步标签使用情况
+   */
+  async handleSyncTagUsage(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'SYNC_TAG_USAGE', data }, null);
+  }
+
+  /**
+   * 搜索标签
+   */
+  async handleSearchTags(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'SEARCH_TAGS', data }, null);
+  }
+
+  /**
+   * 获取标签建议
+   */
+  async handleGetTagSuggestions(data) {
+    return await this.tagLibraryHandler.handleMessage({ type: 'GET_TAG_SUGGESTIONS', data }, null);
   }
 
   /**
@@ -733,10 +811,77 @@ class BackgroundManager {
 
     // 其他配置验证逻辑
   }
+
+  /**
+   * 确保关键服务已就绪
+   */
+  async ensureServicesReady() {
+    try {
+      // 确保OpenAI服务已初始化
+      if (!this.openaiService) {
+        console.log('[BG] 初始化OpenAI服务...');
+        await OpenAIService.initialize();
+        this.openaiService = true;
+      }
+
+      // 确保存储服务可用
+      if (chrome.storage) {
+        try {
+          await chrome.storage.local.get('test');
+        } catch (error) {
+          console.warn('[BG] 存储服务不可用:', error.message);
+        }
+      }
+
+      console.log('[BG] 关键服务检查完成');
+    } catch (error) {
+      console.warn('[BG] 服务初始化失败:', error.message);
+    }
+  }
+
+  /**
+   * 获取内存使用情况
+   */
+  getMemoryUsage() {
+    try {
+      if (performance.memory) {
+        return {
+          used: Math.round(performance.memory.usedJSHeapSize / 1024 / 1024),
+          total: Math.round(performance.memory.totalJSHeapSize / 1024 / 1024),
+          limit: Math.round(performance.memory.jsHeapSizeLimit / 1024 / 1024)
+        };
+      }
+    } catch (error) {
+      // 忽略错误
+    }
+    return null;
+  }
 }
 
 // 初始化Background Manager
 new BackgroundManager();
+
+// Service Worker保活机制
+let keepAliveInterval;
+
+function startKeepAlive() {
+  // 每25秒发送一个内部消息保持活跃
+  keepAliveInterval = setInterval(() => {
+    chrome.runtime.sendMessage({ type: 'KEEP_ALIVE' }).catch(() => {
+      // 忽略错误，可能没有监听器
+    });
+  }, 25000);
+}
+
+function stopKeepAlive() {
+  if (keepAliveInterval) {
+    clearInterval(keepAliveInterval);
+    keepAliveInterval = null;
+  }
+}
+
+// 启动保活机制
+startKeepAlive();
 
 // 错误监听
 self.addEventListener('error', (event) => {
@@ -745,6 +890,18 @@ self.addEventListener('error', (event) => {
 
 self.addEventListener('unhandledrejection', (event) => {
   ErrorHandler.logError(event.reason, 'unhandledPromiseRejection');
+});
+
+// Service Worker激活时重启保活
+self.addEventListener('activate', () => {
+  console.log('Service Worker activated');
+  startKeepAlive();
+});
+
+// Service Worker安装时
+self.addEventListener('install', () => {
+  console.log('Service Worker installed');
+  self.skipWaiting();
 });
 
 console.log('Flomo标签管理器 Background Service Worker 已启动');

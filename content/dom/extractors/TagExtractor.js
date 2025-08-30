@@ -258,3 +258,116 @@ window.FlomoDOM.TagExtractor = class TagExtractor {
     }
   }
 };
+
+// 初始化验证和错误边界
+(function() {
+  try {
+    // 验证TagExtractor是否正确挂载
+    if (!window.FlomoDOM.TagExtractor) {
+      console.error('[TagExtractor] 挂载失败: window.FlomoDOM.TagExtractor 不存在');
+      return;
+    }
+
+    // 验证关键方法是否存在
+    const requiredMethods = ['extractAllUserTags', 'extractAllUserTagsWithCount'];
+    const missingMethods = requiredMethods.filter(method => 
+      typeof window.FlomoDOM.TagExtractor[method] !== 'function'
+    );
+
+    if (missingMethods.length > 0) {
+      console.error('[TagExtractor] 关键方法缺失:', missingMethods);
+      return;
+    }
+
+    // 验证依赖是否存在
+    const dependencies = [
+      { name: 'SelectorManager', path: 'window.FlomoDOM.SelectorManager' },
+      { name: 'TextCleaner', path: 'window.FlomoDOM.TextCleaner' }
+    ];
+
+    let dependencyIssues = [];
+    dependencies.forEach(dep => {
+      const parts = dep.path.split('.');
+      let obj = window;
+      for (const part of parts) {
+        if (!obj[part]) {
+          dependencyIssues.push(dep.name);
+          break;
+        }
+        obj = obj[part];
+      }
+    });
+
+    if (dependencyIssues.length > 0) {
+      console.warn('[TagExtractor] 依赖警告，以下组件未加载:', dependencyIssues);
+      console.warn('[TagExtractor] 可能影响功能，但将尝试使用回退方案');
+    }
+
+    console.log('[TagExtractor] 初始化验证通过 ✅');
+
+    // 创建验证函数供外部调用
+    window.FlomoDOM.TagExtractor.validateInitialization = function() {
+      return {
+        isLoaded: !!window.FlomoDOM.TagExtractor,
+        methodsAvailable: requiredMethods.every(method => 
+          typeof window.FlomoDOM.TagExtractor[method] === 'function'
+        ),
+        dependencies: dependencies.map(dep => ({
+          name: dep.name,
+          available: dep.path.split('.').reduce((obj, part) => obj && obj[part], window) !== undefined
+        }))
+      };
+    };
+
+  } catch (error) {
+    console.error('[TagExtractor] 初始化验证失败:', error);
+    
+    // 创建紧急回退版本
+    if (!window.FlomoDOM.TagExtractor || !window.FlomoDOM.TagExtractor.extractAllUserTags) {
+      console.warn('[TagExtractor] 创建紧急回退版本...');
+      
+      window.FlomoDOM.TagExtractor = window.FlomoDOM.TagExtractor || {};
+      
+      // 简化的标签提取逻辑作为回退
+      window.FlomoDOM.TagExtractor.extractAllUserTags = function() {
+        try {
+          const allTags = new Set();
+          
+          // 使用多种选择器尝试提取标签
+          const selectors = [
+            'ul.tags li.tag',
+            'li[tag]', 
+            'a[href*="/tag/"]',
+            '.tag-label',
+            '.tag'
+          ];
+          
+          selectors.forEach(selector => {
+            try {
+              const elements = document.querySelectorAll(selector);
+              elements.forEach(el => {
+                let tagName = el.getAttribute('tag') || el.textContent || '';
+                tagName = tagName.trim().replace(/\d+$/, '').replace(/[()[\]]/g, '');
+                if (tagName && tagName.length > 0 && tagName !== '全部标签') {
+                  allTags.add(tagName);
+                }
+              });
+            } catch (selectorError) {
+              console.warn('[TagExtractor-Fallback] 选择器错误:', selector, selectorError);
+            }
+          });
+          
+          const result = Array.from(allTags).sort();
+          console.log('[TagExtractor-Fallback] 提取标签:', result.length, '个');
+          return result;
+          
+        } catch (fallbackError) {
+          console.error('[TagExtractor-Fallback] 回退版本也失败:', fallbackError);
+          return [];
+        }
+      };
+      
+      console.log('[TagExtractor] 紧急回退版本已创建');
+    }
+  }
+})();

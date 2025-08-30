@@ -20,12 +20,13 @@ window.FlomoUI.TagLibModal = class TagLibModal {
       this.create();
     }
 
-    this.modal.style.display = 'flex';
+    // 使用与uiInjector一致的显示方式
+    this.modal.classList.add('visible');
     this.isVisible = true;
-    
+
     // 加载标签库数据
     this.loadTagLibrary();
-    
+
     // 阻止页面滚动
     document.body.style.overflow = 'hidden';
   }
@@ -36,9 +37,10 @@ window.FlomoUI.TagLibModal = class TagLibModal {
   static hide() {
     if (!this.modal) return;
 
-    this.modal.style.display = 'none';
+    // 使用与uiInjector一致的隐藏方式
+    this.modal.classList.remove('visible');
     this.isVisible = false;
-    
+
     // 恢复页面滚动
     document.body.style.overflow = '';
   }
@@ -64,85 +66,20 @@ window.FlomoUI.TagLibModal = class TagLibModal {
    */
   static getTemplate() {
     return `
-      <div class="flomo-modal">
-        <div class="flomo-modal-header">
-          <h2>🏷️ 标签库管理</h2>
-          <button class="flomo-modal-close">×</button>
+      <div class="flomo-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="taglib-title">
+        <div class="modal-title" id="taglib-title">🏷️ 标签库管理</div>
+        <div class="modal-desc">一行一个标签。保存后将在推荐中优先使用，避免每次重新拉取。</div>
+
+        <div class="taglib-toolbar" style="display:flex; align-items:center; justify-content: space-between; gap:8px; margin-bottom: 8px;">
+          <div class="taglib-hint" style="font-size:12px; color:#888;">从当前页面抓取标签并填充到文本框</div>
+          <button type="button" class="flomo-link-btn" id="taglib-sync" title="同步页面标签">同步页面标签</button>
         </div>
-        
-        <div class="flomo-modal-body">
-          <div class="taglib-section">
-            <div class="taglib-header">
-              <h3>当前标签库</h3>
-              <div class="taglib-actions">
-                <button class="flomo-button secondary" id="taglib-import">导入</button>
-                <button class="flomo-button secondary" id="taglib-export">导出</button>
-                <button class="flomo-button secondary" id="taglib-sync">同步页面标签</button>
-              </div>
-            </div>
-            
-            <div class="taglib-stats" id="taglib-stats">
-              <div class="stat-item">
-                <span class="stat-label">标签总数:</span>
-                <span class="stat-value" id="total-tags">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">最后更新:</span>
-                <span class="stat-value" id="last-updated">--</span>
-              </div>
-            </div>
-            
-            <div class="taglib-search">
-              <input type="text" 
-                     id="taglib-search-input" 
-                     class="flomo-input" 
-                     placeholder="搜索标签...">
-            </div>
-            
-            <div class="taglib-content" id="taglib-content">
-              <!-- 标签列表将动态填充 -->
-            </div>
-          </div>
-          
-          <div class="taglib-section">
-            <div class="taglib-header">
-              <h3>添加标签</h3>
-            </div>
-            
-            <div class="taglib-add-form">
-              <div class="form-group">
-                <label for="new-tag-input">标签名称:</label>
-                <input type="text" 
-                       id="new-tag-input" 
-                       class="flomo-input" 
-                       placeholder="输入新标签名称">
-              </div>
-              <div class="form-group">
-                <label for="new-tag-category">分类 (可选):</label>
-                <input type="text" 
-                       id="new-tag-category" 
-                       class="flomo-input" 
-                       placeholder="例如: 工作、学习、生活">
-              </div>
-              <div class="form-actions">
-                <button class="flomo-button" id="add-tag-btn">添加标签</button>
-              </div>
-            </div>
-            
-            <div class="taglib-batch-add">
-              <label for="batch-tags-input">批量添加 (一行一个):</label>
-              <textarea id="batch-tags-input" 
-                        class="flomo-input" 
-                        rows="4" 
-                        placeholder="工作&#10;学习&#10;思考&#10;..."></textarea>
-              <button class="flomo-button secondary" id="batch-add-btn">批量添加</button>
-            </div>
-          </div>
-        </div>
-        
-        <div class="flomo-modal-footer">
-          <button class="flomo-button secondary" id="taglib-reset">重置为默认</button>
-          <button class="flomo-button" id="taglib-save">保存更改</button>
+
+        <textarea id="taglib-textarea" placeholder="例如：&#10;工作&#10;学习&#10;思考" style="width:100%; min-height: 200px; max-height: 50vh; box-sizing: border-box; overflow: auto; resize: vertical; border:1px solid rgba(0,0,0,.12); border-radius:8px; padding:10px; font-size:12px; line-height:1.5; flex: 1 1 auto;"></textarea>
+
+        <div class="flomo-modal-actions">
+          <button type="button" class="btn" id="taglib-reset">重置为默认</button>
+          <button type="button" class="btn primary" id="taglib-save">保存更改</button>
         </div>
       </div>
     `;
@@ -153,10 +90,6 @@ window.FlomoUI.TagLibModal = class TagLibModal {
    */
   static setupEventListeners() {
     if (!this.modal) return;
-
-    // 关闭按钮
-    const closeBtn = this.modal.querySelector('.flomo-modal-close');
-    closeBtn?.addEventListener('click', () => this.hide());
 
     // 点击遮罩关闭
     this.modal.addEventListener('click', (e) => {
@@ -212,9 +145,9 @@ window.FlomoUI.TagLibModal = class TagLibModal {
     // 保存和重置
     const saveBtn = this.modal.querySelector('#taglib-save');
     const resetBtn = this.modal.querySelector('#taglib-reset');
-    
+
     saveBtn?.addEventListener('click', () => this.saveTagLibrary());
-    resetBtn?.addEventListener('click', () => this.resetTagLibrary());
+    resetBtn?.addEventListener('click', () => this.hide());
   }
 
   /**
@@ -222,15 +155,22 @@ window.FlomoUI.TagLibModal = class TagLibModal {
    */
   static async loadTagLibrary() {
     try {
-      const response = await chrome.runtime.sendMessage({ type: 'GET_USER_TAGS' });
+      const response = await Promise.race([
+        chrome.runtime.sendMessage({ type: 'GET_USER_TAGS' }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('加载标签库超时')), 10000)
+        )
+      ]);
       const tags = Array.isArray(response) ? response : [];
-      
-      this.displayTags(tags);
-      this.updateStats(tags);
-      
+
+      const textarea = this.modal?.querySelector('#taglib-textarea');
+      if (textarea) {
+        textarea.value = tags.join('\n');
+        setTimeout(() => textarea.focus(), 50);
+      }
+
     } catch (error) {
       console.error('加载标签库失败:', error);
-      this.displayTags([]);
       window.FlomoUI?.Toast?.error('加载标签库失败');
     }
   }
@@ -426,23 +366,20 @@ window.FlomoUI.TagLibModal = class TagLibModal {
   static async syncPageTags() {
     try {
       window.FlomoUI?.Toast?.info('正在同步页面标签...');
-      
-      const pageTags = window.FlomoDOM?.TagExtractor?.extractAllUserTags() || [];
-      
+
+      const pageTags = window.DOMManager?.extractAllUserTags() || [];
+
       if (pageTags.length === 0) {
         window.FlomoUI?.Toast?.warning('页面中未找到标签');
         return;
       }
 
-      // 这里应该合并到用户标签库
-      console.log('同步页面标签:', pageTags.length, '个');
-      
-      // 重新加载显示
-      setTimeout(() => {
-        this.loadTagLibrary();
+      const textarea = this.modal?.querySelector('#taglib-textarea');
+      if (textarea) {
+        textarea.value = pageTags.join('\n');
         window.FlomoUI?.Toast?.success(`已同步 ${pageTags.length} 个标签`);
-      }, 500);
-      
+      }
+
     } catch (error) {
       console.error('同步页面标签失败:', error);
       window.FlomoUI?.Toast?.error('同步失败');
@@ -528,19 +465,30 @@ window.FlomoUI.TagLibModal = class TagLibModal {
    */
   static async saveTagLibrary() {
     try {
-      const tags = this.getCurrentTags();
-      
-      await chrome.runtime.sendMessage({
-        type: 'SAVE_USER_TAGS',
-        data: tags
-      });
-      
-      window.FlomoUI?.Toast?.success('标签库已保存');
-      this.hide();
-      
+      const textarea = this.modal?.querySelector('#taglib-textarea');
+      const content = textarea?.value.trim() || '';
+      const tags = content ? content.split('\n').map(t => t.trim()).filter(Boolean) : [];
+
+      const response = await Promise.race([
+        chrome.runtime.sendMessage({
+          type: 'SET_USER_TAGS',
+          data: tags
+        }),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('保存标签库超时')), 10000)
+        )
+      ]);
+
+      if (response && !response.error) {
+        window.FlomoUI?.Toast?.success(`已保存 ${tags.length} 个标签`);
+        this.hide();
+      } else {
+        throw new Error(response?.error || '保存失败');
+      }
+
     } catch (error) {
       console.error('保存失败:', error);
-      window.FlomoUI?.Toast?.error('保存失败');
+      window.FlomoUI?.Toast?.error('保存失败: ' + error.message);
     }
   }
 

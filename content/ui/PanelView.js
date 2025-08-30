@@ -82,7 +82,7 @@ window.FlomoUI.PanelView = class PanelView {
               <div class="flomo-slider-fill" id="confidence-fill"></div>
             </div>
             <div class="flomo-slider-hint-row" style="display:flex; align-items:center; justify-content: space-between; gap: 8px; font-size:12px; color:#666; margin: 6px 0 16px;">
-              <div class="hint-text">调整阈值将实时影响预计推荐标签数量</div>
+              <div class="hint-text">调整阈值将影响预计推荐标签数量</div>
               <button type="button" class="reset-btn" id="confidence-reset" style="flex-shrink:0;">重置为建议值</button>
             </div>
           </div>
@@ -249,9 +249,41 @@ window.FlomoUI.PanelView = class PanelView {
 
     this.panel.classList.add('visible');
     this.isVisible = true;
-    
+
     // 触发显示事件
     this.panel.dispatchEvent(new CustomEvent('panel:show'));
+
+    // 确保TagLibraryManager初始化并刷新快速标签
+    this.ensureTagLibraryAndRefreshQuickTags();
+
+    console.log('主面板已显示');
+  }
+
+  /**
+   * 确保TagLibraryManager初始化并刷新快速标签
+   */
+  static async ensureTagLibraryAndRefreshQuickTags() {
+    try {
+      // 确保TagLibraryManager存在并初始化
+      if (!window.tagLibManager) {
+        console.warn('TagLibraryManager全局实例不存在，创建新实例');
+        window.tagLibManager = new window.FlomoUI.TagLibraryManager();
+      }
+
+      if (!window.tagLibManager.isInitialized) {
+        console.log('TagLibraryManager未初始化，开始初始化...');
+        await window.tagLibManager.initialize();
+        console.log('TagLibraryManager初始化完成，刷新快速标签');
+      }
+
+      // 刷新快速标签
+      this.loadQuickTags();
+
+    } catch (error) {
+      console.warn('TagLibraryManager初始化失败，使用页面标签:', error);
+      // 即使初始化失败，也尝试加载快速标签（会使用页面提取的标签）
+      this.loadQuickTags();
+    }
   }
 
   /**
@@ -655,11 +687,16 @@ window.FlomoUI.PanelView = class PanelView {
       });
     }
 
-    // 标签库管理按钮
+    // 标签库管理按钮 - 使用新的标签库管理器
     const manageTaglibBtn = this.panel.querySelector('#flomo-manage-taglib');
     if (manageTaglibBtn) {
-      manageTaglibBtn.addEventListener('click', () => {
-        this.panel.dispatchEvent(new CustomEvent('taglib:manage'));
+      manageTaglibBtn.addEventListener('click', async () => {
+        // 添加调试信息
+        console.log('点击标签库管理按钮');
+
+        // 直接尝试打开标签库管理器，内部会处理通信问题
+
+        PanelView.showTagLibraryManager();
       });
     }
 
@@ -996,8 +1033,10 @@ window.FlomoUI.PanelView = class PanelView {
       this.clearBatchHistory();
     });
 
-    // 初始化快速标签和历史记录
-    this.loadQuickTags();
+    // 初始化快速标签和历史记录（延迟加载以确保TagLibraryManager已初始化）
+    setTimeout(() => {
+      this.loadQuickTags();
+    }, 500);
     this.loadBatchHistory();
   }
 
@@ -1024,25 +1063,63 @@ window.FlomoUI.PanelView = class PanelView {
    * 加载快速标签
    */
   static async loadQuickTags() {
-    const container = this.panel.querySelector('#flomo-quick-tags-container');
-    if (!container) return;
+    const container = this.panel?.querySelector('#flomo-quick-tags-container');
+    if (!container) {
+      console.log('快速标签容器不存在，跳过加载');
+      return;
+    }
+
+    console.log('开始加载快速标签...');
 
     try {
       // 获取用户标签库
       let tags = [];
+
+      // 首先尝试从本地标签库获取
       try {
-        const response = await chrome.runtime.sendMessage({ type: 'GET_USER_TAGS' });
-        if (Array.isArray(response)) {
-          tags = response.slice(0, 20); // 取前20个
+        if (window.tagLibManager?.library?.tags && window.tagLibManager.library.tags.length > 0) {
+          tags = window.tagLibManager.library.tags
+            .sort((a, b) => (b.usage_count || 0) - (a.usage_count || 0))
+            .slice(0, 20)
+            .map(tag => tag.name);
+          console.log('从本地标签库获取快速标签:', tags.length, '个');
         }
       } catch (e) {
-        console.warn('获取用户标签库失败:', e);
+        console.warn('从本地标签库获取失败:', e);
       }
 
-      // 如果没有用户标签库，从页面提取常用标签
+      // 如果本地标签库没有数据，尝试从页面提取标签并自动填充到本地库
       if (!tags.length) {
-        const allTags = window.FlomoDOM?.TagExtractor?.extractAllUserTagsWithCount() || [];
-        tags = allTags.slice(0, 20).map(item => item.name);
+        console.log('本地标签库为空，尝试从页面提取标签...');
+        try {
+          const allTags = window.FlomoDOM?.TagExtractor?.extractAllUserTagsWithCount() || [];
+          console.log('页面提取到标签:', allTags.length, '个');
+
+          if (allTags.length > 0) {
+            // 使用页面提取的标签作为快速标签
+            tags = allTags.slice(0, 20).map(item => item.name);
+            console.log('使用页面提取的标签作为快速标签:', tags.length, '个');
+
+            // 异步填充到本地标签库（不阻塞UI）
+            this.populateLocalTagLibraryFromExtracted(allTags);
+          }
+        } catch (e) {
+          console.warn('从页面提取标签失败:', e);
+        }
+      }
+
+      // 最后尝试从扩展存储获取（作为最后的备用方案）
+      if (!tags.length) {
+        try {
+          console.log('尝试从扩展存储获取标签...');
+          const response = await MessageManager.sendMessage('GET_USER_TAGS', {}, { timeoutMs: 1500, retries: 0 });
+          if (Array.isArray(response) && response.length > 0) {
+            tags = response.slice(0, 20);
+            console.log('从扩展存储获取快速标签:', tags.length, '个');
+          }
+        } catch (e) {
+          console.log('扩展存储不可用，使用纯本地模式');
+        }
       }
 
       if (!tags.length) {
@@ -1189,6 +1266,230 @@ window.FlomoUI.PanelView = class PanelView {
     } catch (error) {
       console.error('清空历史失败:', error);
       window.FlomoUI?.Toast?.error('清空历史失败');
+    }
+  }
+
+  /**
+   * 显示标签库管理器
+   */
+  static async showTagLibraryManager() {
+    let modal = null; // Declare modal variable in the correct scope
+
+    try {
+      // 确保样式已加载
+      this.loadTagLibraryStyles();
+
+      // 显示加载提示
+      window.FlomoUI?.Toast?.info('正在加载标签库管理器...');
+
+      // 确保标签库管理器实例存在
+      if (!window.tagLibManager) {
+        console.warn('TagLibraryManager全局实例不存在，创建新实例');
+        window.tagLibManager = new window.FlomoUI.TagLibraryManager();
+        console.log('TagLibraryManager实例已创建:', !!window.tagLibManager);
+      }
+
+      // 验证实例是否正确创建
+      if (!window.tagLibManager) {
+        throw new Error('TagLibraryManager实例创建失败');
+      }
+
+      // 先初始化TagLibraryManager
+      try {
+        console.log('开始初始化TagLibraryManager...');
+        await window.tagLibManager.initialize();
+        console.log('TagLibraryManager初始化完成');
+
+        // 检查library状态
+        console.log('Library状态:', {
+          exists: !!window.tagLibManager.library,
+          tagCount: window.tagLibManager.library?.tags?.length || 0,
+          isInitialized: window.tagLibManager.isInitialized
+        });
+
+        // 再次验证实例存在
+        console.log('渲染前验证实例:', {
+          tagLibManager: !!window.tagLibManager,
+          methods: window.tagLibManager ? Object.getOwnPropertyNames(Object.getPrototypeOf(window.tagLibManager)) : 'N/A'
+        });
+
+        // 测试render方法
+        console.log('测试render方法...');
+        const renderResult = window.tagLibManager.render();
+        console.log('Render结果长度:', renderResult.length);
+        console.log('Render结果预览:', renderResult.substring(0, 200) + '...');
+
+        // 创建模态框（显示完整内容）
+        modal = document.createElement('div');
+        modal.id = 'tag-library-modal';
+        modal.className = 'flomo-modal-overlay visible';
+        modal.innerHTML = `
+          <div class="flomo-modal-dialog" style="max-width: 1200px; width: 95vw; height: 80vh;">
+            <div class="modal-header">
+              <h3>🏷️ 标签库管理</h3>
+              <button class="modal-close" onclick="this.closest('.flomo-modal-overlay').remove()">×</button>
+            </div>
+            <div class="modal-body" style="padding: 0; overflow: hidden;">
+              ${renderResult}
+            </div>
+          </div>
+        `;
+
+        console.log('模态框HTML长度:', modal.innerHTML.length);
+
+        // 在添加到DOM前，再次确保全局实例可用
+        if (!window.tagLibManager) {
+          console.error('严重错误：模态框渲染后window.tagLibManager仍然未定义！');
+          console.log('尝试紧急创建实例...');
+          window.tagLibManager = new window.FlomoUI.TagLibraryManager();
+          await window.tagLibManager.initialize();
+          console.log('紧急实例创建完成');
+        }
+
+        document.body.appendChild(modal);
+        console.log('模态框已添加到DOM，ID:', modal.id);
+
+        // 最终验证
+        console.log('最终验证 - window.tagLibManager存在:', !!window.tagLibManager);
+        if (window.tagLibManager) {
+          console.log('可用方法:', Object.getOwnPropertyNames(Object.getPrototypeOf(window.tagLibManager)).filter(name => typeof window.tagLibManager[name] === 'function'));
+        }
+
+      } catch (error) {
+        console.error('标签库初始化失败:', error);
+
+        // 显示错误模态框
+        modal = document.createElement('div');
+        modal.id = 'tag-library-modal';
+        modal.className = 'flomo-modal-overlay visible';
+        modal.innerHTML = `
+          <div class="flomo-modal-dialog" style="max-width: 600px; width: 90vw;">
+            <div class="modal-header">
+              <h3>❌ 标签库加载失败</h3>
+              <button class="modal-close" onclick="this.closest('.flomo-modal-overlay').remove()">×</button>
+            </div>
+            <div class="modal-body" style="padding: 24px; text-align: center;">
+              <div class="error-text" style="margin-bottom: 16px;">标签库管理器初始化失败</div>
+              <div class="error-detail" style="color: #666; font-size: 14px; margin-bottom: 20px;">${error.message}</div>
+              <button class="flomo-btn primary" onclick="location.reload()">刷新页面重试</button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+      }
+
+      // 绑定事件监听器（只有在modal存在时）
+      if (modal) {
+        // 绑定ESC键关闭
+        const handleEscape = (e) => {
+          if (e.key === 'Escape') {
+            modal.remove();
+            document.removeEventListener('keydown', handleEscape);
+          }
+        };
+        document.addEventListener('keydown', handleEscape);
+
+        // 点击背景关闭
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.remove();
+            document.removeEventListener('keydown', handleEscape);
+          }
+        });
+      }
+
+    } catch (error) {
+      console.error('显示标签库管理器失败:', error);
+      window.FlomoUI?.Toast?.error('标签库管理器加载失败');
+    }
+  }
+
+  /**
+   * 加载标签库样式
+   */
+  static loadTagLibraryStyles() {
+    if (document.getElementById('tag-library-styles')) {
+      return; // 已加载
+    }
+
+    const link = document.createElement('link');
+    link.id = 'tag-library-styles';
+    link.rel = 'stylesheet';
+    link.href = chrome.runtime.getURL('content/ui/styles/TagLibraryStyles.css');
+    document.head.appendChild(link);
+  }
+
+  /**
+   * 强制刷新快速标签（全局方法）
+   */
+  static forceRefreshQuickTags() {
+    console.log('强制刷新快速标签');
+    if (this.panel && this.isVisible) {
+      this.loadQuickTags();
+    } else {
+      console.log('面板未显示，跳过快速标签刷新');
+    }
+  }
+
+  /**
+   * 从页面提取的标签填充到本地标签库
+   */
+  static async populateLocalTagLibraryFromExtracted(extractedTags) {
+    try {
+      console.log('开始填充本地标签库，提取到', extractedTags.length, '个标签');
+
+      // 确保TagLibraryManager已初始化
+      if (!window.tagLibManager) {
+        console.warn('TagLibraryManager全局实例不存在，创建新实例');
+        window.tagLibManager = new TagLibraryManager();
+        await window.tagLibManager.initialize();
+      }
+
+      // 如果TagLibraryManager存在但未初始化
+      if (window.tagLibManager && !window.tagLibManager.isInitialized) {
+        console.log('TagLibraryManager存在但未初始化，开始初始化...');
+        await window.tagLibManager.initialize();
+      }
+
+      // 如果本地库已有标签，不覆盖
+      if (window.tagLibManager.library?.tags?.length > 0) {
+        console.log('本地标签库已有数据，跳过填充');
+        return;
+      }
+
+      // 转换提取的标签为标签库格式
+      const convertedTags = extractedTags.map(item => {
+        return window.FlomoData.TagLibrarySchema.createTag({
+          name: item.name,
+          description: `从页面自动提取的标签`,
+          category: 'default',
+          usage_count: item.count || 1,
+          keywords: [item.name],
+          aliases: []
+        });
+      });
+
+      // 确保library对象存在
+      if (!window.tagLibManager.library) {
+        console.error('TagLibraryManager初始化失败，library仍为null');
+        return;
+      }
+
+      // 添加到本地标签库
+      window.tagLibManager.library.tags = convertedTags;
+      window.tagLibManager.updateStatistics();
+
+      // 保存到localStorage
+      await window.tagLibManager.saveLibrary();
+
+      console.log('本地标签库填充完成，共', convertedTags.length, '个标签');
+
+      // 通知用户
+      window.FlomoUI?.Toast?.success(`已自动导入 ${convertedTags.length} 个页面标签到标签库`);
+
+    } catch (error) {
+      console.warn('填充本地标签库失败:', error);
     }
   }
 };
