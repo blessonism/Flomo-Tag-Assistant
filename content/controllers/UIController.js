@@ -728,8 +728,8 @@ window.FlomoUI.UIController = class UIController {
     console.log('[UIController] handleAuditTags 方法被调用');
 
     try {
-      // 显示进度提示
-      this.showToast('AI审计进行中...', 'info');
+      // 显示持续性进度提示
+      window.FlomoUI?.Toast?.info('AI审计进行中...', 0);
       console.log('[UIController] 开始AI审计流程');
 
       // 获取所有标签 - 使用多种方式确保获取成功
@@ -832,7 +832,22 @@ window.FlomoUI.UIController = class UIController {
         const auditData = response.data || response;
         console.log('[UIController] 即将调用 displayAuditResults，数据:', auditData);
         this.displayAuditResults(auditData);
-        window.FlomoUI?.Toast?.success('AI审计完成');
+        
+        // 关闭进度提示，然后显示完成提示
+        if (window.FlomoUI?.Toast?.clearAll) {
+          window.FlomoUI.Toast.clearAll(); // 清除所有当前toast
+        } else {
+          // 备用方案：手动移除持久性toast
+          document.querySelectorAll('.flomo-toast').forEach(toast => {
+            if (toast.textContent?.includes('AI审计进行中')) {
+              toast.remove();
+            }
+          });
+        }
+        
+        setTimeout(() => {
+          window.FlomoUI?.Toast?.success('AI审计完成 ✨', 1000);
+        }, 200);
       } else {
         // 处理API频率限制等业务错误
         const errorMsg = response?.error || 'AI审计失败';
@@ -846,8 +861,24 @@ window.FlomoUI.UIController = class UIController {
         throw new Error(errorMsg);
       }
     } catch (error) {
+      // 隐藏进度提示
+      if (window.FlomoUI?.Toast?.clearAll) {
+        window.FlomoUI.Toast.clearAll(); // 清除所有当前toast
+      } else {
+        // 备用方案：手动移除持久性toast
+        document.querySelectorAll('.flomo-toast').forEach(toast => {
+          if (toast.textContent?.includes('AI审计进行中')) {
+            toast.remove();
+          }
+        });
+      }
+      
       console.error('AI审计失败:', error);
-      window.FlomoUI?.Toast?.error('AI审计失败: ' + error.message);
+      
+      // 延迟显示错误提示，确保进度toast已被清理
+      setTimeout(() => {
+        window.FlomoUI?.Toast?.error('AI审计失败: ' + error.message);
+      }, 200);
     }
   }
 
