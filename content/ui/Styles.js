@@ -1942,53 +1942,342 @@ window.FlomoUI.Styles = class Styles {
         }
       }
 
-      /* Apple风格推荐标签流 - 单一化设计 */
-      .rec-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 16px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid rgba(0,0,0,.05);
+      /* 🎯 AI魔法推荐系统 - 极简设计语言 */
+      .ai-magic-container {
+        margin-top: 16px;
+        padding: 20px;
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: saturate(180%) blur(20px);
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
       }
 
-      .rec-title {
-        font-size: 17px;
-        font-weight: 590;
-        color: #1d1d1f;
-        letter-spacing: -0.022em;
-        line-height: 1.2;
+      .ai-header {
+        margin-bottom: 20px;
       }
 
-      .rec-actions {
+      .ai-title {
         display: flex;
         align-items: center;
         gap: 8px;
+        font-size: 18px;
+        font-weight: 650;
+        color: #1d1d1f;
+        letter-spacing: -0.025em;
+        line-height: 1.1;
       }
 
-      .rec-btn {
-        appearance: none;
-        background: none;
-        border: none;
+      .ai-sparkle {
+        font-size: 20px;
+        /* 移除动画 - 保持静态但优雅 */
+      }
+
+      .ai-match-score {
+        margin-left: auto;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #30CF79, #28a745);
+        color: white;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+
+      .ai-match-score[data-score="100"],
+      .ai-match-score[data-score^="9"] {
+        background: linear-gradient(135deg, #30CF79, #20c965);
+      }
+
+      .ai-match-score[data-score^="8"],
+      .ai-match-score[data-score^="7"] {
+        background: linear-gradient(135deg, #ffc107, #ff9500);
+        color: #1d1d1f;
+        text-shadow: none;
+      }
+
+      .ai-match-score[data-score^="6"],
+      .ai-match-score[data-score^="5"],
+      .ai-match-score[data-score^="4"] {
+        background: linear-gradient(135deg, #ff6b6b, #ee5a52);
+      }
+
+      /* AI推荐列表 */
+      .ai-recommendations {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .ai-rec-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px;
+        background: rgba(255, 255, 255, 0.4);
+        border: 2px solid transparent;
+        border-radius: 12px;
         cursor: pointer;
-        font-size: 13px;
-        font-weight: 510;
-        padding: 6px 12px;
-        border-radius: 8px;
-        transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-        letter-spacing: -0.01em;
+        transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        position: relative;
+        overflow: hidden;
       }
 
-      .rec-btn-ghost {
-        color: #30CF79;
-        background: rgba(48, 207, 121, 0.04);
-        border: 1px solid rgba(48, 207, 121, 0.12);
+      .ai-rec-item::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        opacity: 0;
+        transition: opacity 0.25s ease;
       }
 
-      .rec-btn-ghost:hover {
-        background: rgba(48, 207, 121, 0.08);
+      .ai-rec-item.ai-rec-primary {
+        background: linear-gradient(135deg, rgba(48, 207, 121, 0.08), rgba(48, 207, 121, 0.04));
+        border-color: rgba(48, 207, 121, 0.12);
+        transform: scale(1.02);
+      }
+
+      .ai-rec-item.ai-rec-primary::before {
+        opacity: 1;
+      }
+
+      .ai-rec-item:hover {
+        background: rgba(255, 255, 255, 0.8);
         border-color: rgba(48, 207, 121, 0.2);
-        transform: translateY(-0.5px);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+      }
+
+      .ai-rec-item.selected {
+        background: linear-gradient(135deg, rgba(48, 207, 121, 0.12), rgba(48, 207, 121, 0.06));
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+
+      .ai-rec-item.selected::before {
+        opacity: 1;
+      }
+
+      .ai-rec-content {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .ai-rec-main {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 4px;
+      }
+
+      .ai-rec-tag {
+        font-size: 15px;
+        font-weight: 580;
+        color: #1d1d1f;
+        letter-spacing: -0.02em;
+      }
+
+      .ai-rec-confidence {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--accent);
+        padding: 2px 6px;
+        background: rgba(48, 207, 121, 0.1);
+        border-radius: 6px;
+      }
+
+      .ai-rec-reason {
+        font-size: 12px;
+        color: #8e8e93;
+        font-weight: 400;
+        line-height: 1.3;
+        margin-top: 2px;
+      }
+
+      .ai-rec-source {
+        font-size: 18px;
+        margin-left: 12px;
+        opacity: 0.6;
+        transition: opacity 0.2s ease;
+      }
+
+      .ai-rec-item:hover .ai-rec-source {
+        opacity: 1;
+      }
+
+      .ai-rec-source.from-library {
+        filter: sepia(1) hue-rotate(200deg) saturate(1.5);
+      }
+
+      /* AI操作按钮 */
+      .ai-actions {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .ai-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 12px 16px;
+        border: none;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 590;
+        cursor: pointer;
+        transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        letter-spacing: -0.01em;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .ai-btn::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 0;
+        height: 0;
+        background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+        transition: all 0.5s ease;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+      }
+
+      .ai-btn:active::before {
+        width: 300px;
+        height: 300px;
+      }
+
+      .ai-btn-secondary {
+        background: rgba(142, 142, 147, 0.08);
+        color: #1d1d1f;
+        flex: 1;
+      }
+
+      .ai-btn-secondary:hover {
+        background: rgba(142, 142, 147, 0.12);
+        transform: translateY(-1px);
+      }
+
+      .ai-btn-primary {
+        background: rgba(48, 207, 121, 0.08);
+        color: #30CF79;
+        border: 1px solid rgba(48, 207, 121, 0.2);
+        flex: 2;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        font-weight: 500;
+      }
+
+      .ai-btn-primary:hover {
+        background: rgba(48, 207, 121, 0.12);
+        border-color: rgba(48, 207, 121, 0.3);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      }
+
+      .ai-btn-primary.has-selection {
+        background: rgba(48, 207, 121, 0.15);
+        border-color: rgba(48, 207, 121, 0.4);
+        box-shadow: 0 2px 8px rgba(48, 207, 121, 0.15);
+      }
+
+      .ai-btn:disabled,
+      .ai-btn.loading {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .ai-btn-icon {
+        font-size: 16px;
+      }
+
+      /* AI页脚 */
+      .ai-footer {
+        padding-top: 16px;
+        border-top: 1px solid rgba(0, 0, 0, 0.04);
+      }
+
+      .ai-learning-hint {
+        text-align: center;
+        font-size: 11px;
+        color: #8e8e93;
+        font-weight: 400;
+      }
+
+      /* 空状态设计 */
+      .ai-empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        color: #8e8e93;
+      }
+
+      .ai-empty-icon {
+        font-size: 32px;
+        margin-bottom: 12px;
+      }
+
+      .ai-empty-text {
+        font-size: 16px;
+        font-weight: 510;
+        margin-bottom: 6px;
+        color: #1d1d1f;
+      }
+
+      .ai-empty-hint {
+        font-size: 13px;
+        opacity: 0.8;
+      }
+
+      /* 暗色模式适配 */
+      @media (prefers-color-scheme: dark) {
+        .ai-magic-container {
+          background: rgba(28, 28, 30, 0.8);
+          border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .ai-title {
+          color: #f2f2f7;
+        }
+
+        .ai-rec-item {
+          background: rgba(44, 44, 46, 0.6);
+          color: #f2f2f7;
+        }
+
+        .ai-rec-item.ai-rec-primary {
+          background: linear-gradient(135deg, rgba(48, 207, 121, 0.15), rgba(48, 207, 121, 0.08));
+        }
+
+        .ai-rec-item:hover {
+          background: rgba(44, 44, 46, 0.8);
+        }
+
+        .ai-rec-tag {
+          color: #f2f2f7;
+        }
+
+        .ai-btn-secondary {
+          background: rgba(99, 99, 102, 0.15);
+          color: #f2f2f7;
+        }
+
+        .ai-empty-text {
+          color: #f2f2f7;
+        }
+      }
+
+      /* 废弃的旧样式保持兼容 */
+      .rec-header {
+        display: none; /* 隐藏旧设计 */
       }
 
       .rec-btn-primary {
@@ -2047,16 +2336,16 @@ window.FlomoUI.Styles = class Styles {
         box-sizing: border-box;
       }
 
-      /* 标签库标签 - 深绿色左边线 */
+      /* 标签库标签 - 深灰色左边线，表示已验证/已存在 */
       .rec-tag[data-source="library"] {
-        border-left-color: #28a745; /* 深绿色表示已验证/已存在 */
-        background: rgba(40, 167, 69, 0.02);
+        border-left-color: #8E8E93;
+        background: rgba(142, 142, 147, 0.04);
       }
 
-      /* AI生成标签 - 浅绿色左边线 */
+      /* AI生成标签 - 中灰色左边线，表示新建议/待验证 */
       .rec-tag[data-source="generated"] {
-        border-left-color: #B8F2D0; /* 浅绿色表示新建议/待验证 */
-        background: rgba(184, 242, 208, 0.02);
+        border-left-color: #C7C7CC;
+        background: rgba(199, 199, 204, 0.03);
       }
 
       /* 视觉权重层级 - 基于置信度的渐进式设计 */
@@ -2108,14 +2397,14 @@ window.FlomoUI.Styles = class Styles {
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
       }
 
-      /* 选中状态 - 使用绿色主题 */
+      /* 选中状态 - 使用现代蓝色主题，更加精致 */
       .rec-tag.selected {
-        background: #30CF79;
-        border-color: #30CF79;
-        border-left-color: #30CF79; /* 选中时边线也变为主题色 */
+        background: #007AFF;
+        border-color: #007AFF;
+        border-left-color: #007AFF;
         color: white;
         transform: translateY(-1px);
-        box-shadow: 0 4px 16px rgba(48, 207, 121, 0.4);
+        box-shadow: 0 4px 16px rgba(0, 122, 255, 0.3);
       }
 
       .rec-tag.selected .rec-tag-indicator {
@@ -2139,19 +2428,19 @@ window.FlomoUI.Styles = class Styles {
         line-height: 1.3;
       }
 
-      /* 标签库指示器 - 极简化 */
+      /* 标签库指示器 - 现代灰色系统 */
       .rec-tag-indicator {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         width: 16px;
         height: 16px;
-        background: rgba(52, 199, 89, 0.1);
-        color: #34c759;
+        background: rgba(142, 142, 147, 0.1);
+        color: #8E8E93;
         border-radius: 50%;
         font-size: 10px;
         font-weight: 700;
-        border: 1px solid rgba(52, 199, 89, 0.2);
+        border: 1px solid rgba(142, 142, 147, 0.15);
         flex-shrink: 0;
       }
 

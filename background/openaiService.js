@@ -1003,11 +1003,10 @@ class APIRateLimiter {
     try {
       return await requestFn();
     } catch (error) {
-      // 如果是速率限制错误，增加等待时间
+      // 如果是速率限制错误，直接抛出而不是无限重试
       if (error.message.includes('429') || error.message.includes('rate limit')) {
-        console.warn('API速率限制，等待60秒后重试...');
-        await new Promise(resolve => setTimeout(resolve, 60000));
-        return await this.throttledRequest(requestFn);
+        console.warn('[RateLimiter] API速率限制，直接返回错误避免阻塞');
+        throw new Error('API调用过于频繁，请稍后再试');
       }
       throw error;
     }
@@ -1027,8 +1026,16 @@ class APIRateLimiter {
       const waitTime = 60000 - (now - oldestRequest) + 100; // 额外100ms缓冲
 
       if (waitTime > 0) {
-        console.log(`API速率限制，等待 ${Math.ceil(waitTime / 1000)} 秒...`);
-        await new Promise(resolve => setTimeout(resolve, waitTime));
+        // 限制最大等待时间为10秒，避免长时间阻塞Service Worker
+        const actualWaitTime = Math.min(waitTime, 10000);
+        console.log(`[RateLimiter] API速率限制，等待 ${Math.ceil(actualWaitTime / 1000)} 秒...`);
+        
+        if (actualWaitTime >= 10000) {
+          // 如果需要等待超过10秒，直接抛出错误
+          throw new Error('API调用过于频繁，请稍后再试');
+        }
+        
+        await new Promise(resolve => setTimeout(resolve, actualWaitTime));
       }
     }
   }

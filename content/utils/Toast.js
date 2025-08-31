@@ -112,8 +112,8 @@ window.FlomoUI.Toast = class Toast {
             toast.classList.contains('warning') ? 'warning' :
             toast.classList.contains('error') ? 'error' : 'info') {
       case 'success':
-        toast.style.background = 'var(--accent)';
-        toast.style.color = '#111';
+        toast.style.background = '#B8F2D0';
+        toast.style.color = '#0b6e45';
         break;
       case 'warning':
         toast.style.background = '#ffc107';
@@ -124,8 +124,13 @@ window.FlomoUI.Toast = class Toast {
         toast.style.color = '#fff';
         break;
       default:
-        toast.style.background = 'rgba(60,60,67,.92)';
-        toast.style.color = 'white';
+        // 苹果风格毛玻璃效果 - 白色半透明背景
+        toast.style.background = 'rgba(255, 255, 255, 0.75)';
+        toast.style.color = '#1d1d1f';
+        toast.style.border = '1px solid rgba(0, 0, 0, 0.04)';
+        toast.style.backdropFilter = 'saturate(180%) blur(20px)';
+        toast.style.webkitBackdropFilter = 'saturate(180%) blur(20px)';
+        break;
     }
   }
 
@@ -147,7 +152,7 @@ window.FlomoUI.Toast = class Toast {
       }
       this.activeToasts.delete(toast);
       this.repositionToasts();
-    }, 300);
+    }, 750);
   }
 
   /**
@@ -199,11 +204,11 @@ window.FlomoUI.Toast = class Toast {
   }
 
   /**
-   * 显示信息消息
+   * 显示信息消息 - 默认短暂持续时间
    * @param {string} message - 消息内容
    * @param {number} duration - 显示时长
    */
-  static info(message, duration = 3000) {
+  static info(message, duration = 2000) { // 从3000改为2000
     return this.show(message, 'info', duration);
   }
 

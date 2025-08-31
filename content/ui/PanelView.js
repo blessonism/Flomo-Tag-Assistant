@@ -107,11 +107,18 @@ window.FlomoUI.PanelView = class PanelView {
         </div>
 
         <div id="flomo-tab-dedupe" class="flomo-tab-content" style="display: none;">
+          <!-- AI审计专用容器 -->
+          <div id="flomo-audit-results-container" style="display: none;">
+            <!-- AI审计结果将显示在这里 -->
+          </div>
+          
+          <!-- 标签分析专用容器 -->
           <div id="flomo-duplicate-tags-container">
             <p style="color: #666; text-align: center; margin: 40px 0;">
               点击"AI 审计"获取整体整理建议，或用"分析标签"找出重复和相似标签
             </p>
           </div>
+          
           <button id="flomo-audit-tags" class="flomo-button" style="width: 100%; margin-top: 12px;">
             AI 审计
           </button>

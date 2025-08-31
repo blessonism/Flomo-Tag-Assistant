@@ -230,7 +230,23 @@ class BackgroundManager {
       }
 
       const handler = this.messageHandlers.get(type);
-      const result = await handler(data, sender);
+      
+      // 为AI相关操作添加超时保护，防止Service Worker长时间阻塞
+      const AI_OPERATIONS = ['GET_TAG_RECOMMENDATIONS', 'ANALYZE_TAG_SYSTEM', 'ANALYZE_TAGS'];
+      const isAIOperation = AI_OPERATIONS.includes(type);
+      
+      let result;
+      if (isAIOperation) {
+        // AI操作设置45秒超时保护
+        result = await Promise.race([
+          handler(data, sender),
+          new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('AI服务处理超时，请稍后重试')), 45000)
+          )
+        ]);
+      } else {
+        result = await handler(data, sender);
+      }
 
       sendResponse({ success: true, data: result });
     } catch (error) {
