@@ -353,6 +353,7 @@ window.FlomoUI.Styles = class Styles {
       .flomo-tab-content {
         /* 原始实现中Tab内容没有额外的padding，内容直接贴边 */
         /* 只有特定元素有自己的margin */
+        padding-top: 0;
       }
 
       /* 置信度控制样式 - 优化悬浮交互 */
@@ -1224,6 +1225,7 @@ window.FlomoUI.Styles = class Styles {
       /* 批量操作页面整体优化 */
       #flomo-tab-batch {
         padding: 8px;  /* 减小整体内边距 */
+        padding-top: 0;  /* 顶部不留空隙 */
       }
 
       /* 输入框组合样式优化 */

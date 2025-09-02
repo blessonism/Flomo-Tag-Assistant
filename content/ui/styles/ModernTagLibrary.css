@@ -129,6 +129,200 @@
   transform: none;
 }
 
+.modern-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--modern-space-1);
+  padding: var(--modern-space-2) var(--modern-space-3);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: var(--modern-radius-md);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+.modern-ai-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
+}
+
+.modern-ai-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* AI进度条样式 */
+.ai-progress-container {
+  padding: var(--modern-space-3) var(--modern-space-6);
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border-bottom: 1px solid var(--modern-gray-200);
+}
+
+.ai-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--modern-gray-200);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: var(--modern-space-2);
+}
+
+.ai-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.ai-progress-text {
+  font-size: 12px;
+  color: var(--modern-gray-600);
+  text-align: center;
+  font-weight: 500;
+}
+
+/* 对话框样式 */
+.modern-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+}
+
+.modern-dialog {
+  background: white;
+  border-radius: var(--modern-radius-lg);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  max-width: 400px;
+  width: 90%;
+  max-height: 80vh;
+  overflow: hidden;
+}
+
+.modern-dialog-header {
+  padding: var(--modern-space-4) var(--modern-space-5);
+  border-bottom: 1px solid var(--modern-gray-200);
+}
+
+.modern-dialog-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--modern-gray-900);
+}
+
+.modern-dialog-body {
+  padding: var(--modern-space-4) var(--modern-space-5);
+}
+
+.modern-dialog-body p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--modern-gray-700);
+}
+
+.modern-dialog-footer {
+  padding: var(--modern-space-4) var(--modern-space-5);
+  border-top: 1px solid var(--modern-gray-200);
+  display: flex;
+  gap: var(--modern-space-3);
+  justify-content: flex-end;
+}
+
+.modern-dialog-btn {
+  padding: var(--modern-space-2) var(--modern-space-4);
+  border-radius: var(--modern-radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  border: 1px solid var(--modern-gray-300);
+}
+
+.modern-dialog-cancel {
+  background: white;
+  color: var(--modern-gray-700);
+}
+
+.modern-dialog-cancel:hover {
+  background: var(--modern-gray-50);
+}
+
+.modern-dialog-confirm {
+  background: var(--modern-primary);
+  color: white;
+  border-color: var(--modern-primary);
+}
+
+.modern-dialog-confirm:hover {
+  background: #30A46C;
+}
+
+/* 回退通知样式 - 仅在FlomoUI.Toast不可用时使用 */
+.modern-notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: white;
+  border-radius: var(--modern-radius-lg);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  padding: var(--modern-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--modern-space-3);
+  z-index: 999998;
+  max-width: 400px;
+  border-left: 4px solid var(--modern-primary);
+}
+
+.modern-notification-success {
+  border-left-color: #10B981;
+}
+
+.modern-notification-error {
+  border-left-color: #EF4444;
+}
+
+.modern-notification-info {
+  border-left-color: var(--modern-primary);
+}
+
+.modern-notification-content {
+  flex: 1;
+  font-size: 14px;
+  color: var(--modern-gray-700);
+}
+
+.modern-notification-close {
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: var(--modern-gray-400);
+  cursor: pointer;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modern-notification-close:hover {
+  color: var(--modern-gray-600);
+}
+
 .modern-stat-badge {
   display: inline-flex;
   align-items: center;
@@ -158,7 +352,7 @@
 
 /* === 搜索区域 === */
 .modern-search-container {
-  padding: var(--modern-space-6) var(--modern-space-4);
+  padding: var(--modern-space-4) var(--modern-space-4);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(249, 250, 251, 0.95));
 }
 
@@ -396,6 +590,13 @@
   margin-left: auto;
   margin-right: auto;
   line-height: 1.5;
+}
+
+.modern-empty-actions {
+  display: flex;
+  gap: var(--modern-space-3);
+  justify-content: center;
+  flex-wrap: wrap;
 }
 
 .modern-empty-action {

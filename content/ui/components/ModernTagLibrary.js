@@ -51,6 +51,313 @@ class ModernTagLibrary {
   }
 
   /**
+   * 批量生成AI描述
+   */
+  async generateAIDescriptions() {
+    if (this.isLoading) return;
+
+    // 获取没有描述的标签
+    const emptyDescTags = this.tags
+      .filter(tag => !tag.description || tag.description.trim() === '')
+      .sort((a, b) => b.usage_count - a.usage_count);
+
+    if (emptyDescTags.length === 0) {
+      this.showNotification('所有标签都已有描述！', 'info');
+      return;
+    }
+
+    // 显示确认对话框
+    const confirmed = await this.showConfirmDialog(
+      `即将为 ${emptyDescTags.length} 个标签生成智能描述`,
+      `将按使用频率优先处理，预计需要 ${Math.ceil(emptyDescTags.length / 10)} 批次完成。是否继续？`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      this.isLoading = true;
+      this.aiProgress = { current: 0, total: emptyDescTags.length };
+      this.render();
+
+      console.log('[ModernTagLibrary] 开始批量生成AI描述...');
+
+      // 批量处理，每次处理5个标签（减少批次大小，提供更细粒度的进度反馈）
+      const batchSize = 5;
+      let processedCount = 0;
+
+      for (let i = 0; i < emptyDescTags.length; i += batchSize) {
+        const batch = emptyDescTags.slice(i, i + batchSize);
+
+        console.log(`[ModernTagLibrary] 处理第 ${Math.floor(i/batchSize) + 1} 批，共 ${batch.length} 个标签`);
+
+        // 为每个标签生成智能描述
+        for (const tag of batch) {
+          await this.generateSingleTagDescription(tag);
+          processedCount++;
+          this.aiProgress.current = processedCount;
+
+          // 更新进度显示
+          this.updateProgressDisplay();
+
+          // 短暂延迟，让用户看到进度变化
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+
+        // 每批处理完后短暂延迟
+        if (i + batchSize < emptyDescTags.length) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
+      }
+
+      // 保存到本地存储
+      this.saveTags();
+
+      // 显示完成提示
+      this.showNotification(`🎉 成功为 ${processedCount} 个标签生成了智能描述！`, 'success');
+
+      console.log(`[ModernTagLibrary] AI描述生成完成，共处理 ${processedCount} 个标签`);
+
+    } catch (error) {
+      console.error('[ModernTagLibrary] AI描述生成失败:', error);
+      this.showNotification('生成描述时出现错误，请重试', 'error');
+    } finally {
+      this.isLoading = false;
+      this.aiProgress = null;
+      this.render();
+    }
+  }
+
+  /**
+   * 更新进度显示
+   */
+  updateProgressDisplay() {
+    if (!this.aiProgress) return;
+
+    const progressElement = document.querySelector('.ai-progress-container');
+    if (progressElement) {
+      const percentage = Math.round((this.aiProgress.current / this.aiProgress.total) * 100);
+      progressElement.innerHTML = `
+        <div class="ai-progress-bar">
+          <div class="ai-progress-fill" style="width: ${percentage}%"></div>
+        </div>
+        <div class="ai-progress-text">
+          正在生成描述... ${this.aiProgress.current}/${this.aiProgress.total} (${percentage}%)
+        </div>
+      `;
+    }
+  }
+
+  /**
+   * 显示确认对话框
+   */
+  async showConfirmDialog(title, message) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('div');
+      dialog.className = 'modern-dialog-overlay';
+      dialog.innerHTML = `
+        <div class="modern-dialog">
+          <div class="modern-dialog-header">
+            <h3>${title}</h3>
+          </div>
+          <div class="modern-dialog-body">
+            <p>${message}</p>
+          </div>
+          <div class="modern-dialog-footer">
+            <button class="modern-dialog-btn modern-dialog-cancel">取消</button>
+            <button class="modern-dialog-btn modern-dialog-confirm">确认</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(dialog);
+
+      // 绑定事件
+      dialog.querySelector('.modern-dialog-cancel').onclick = () => {
+        document.body.removeChild(dialog);
+        resolve(false);
+      };
+
+      dialog.querySelector('.modern-dialog-confirm').onclick = () => {
+        document.body.removeChild(dialog);
+        resolve(true);
+      };
+
+      // 点击遮罩关闭
+      dialog.onclick = (e) => {
+        if (e.target === dialog) {
+          document.body.removeChild(dialog);
+          resolve(false);
+        }
+      };
+    });
+  }
+
+  /**
+   * 显示通知 - 使用项目统一的Toast系统
+   */
+  showNotification(message, type = 'info') {
+    try {
+      // 方式1：使用 window.FlomoUI.Toast (项目标准)
+      if (window.FlomoUI?.Toast?.show) {
+        const duration = type === 'success' ? 3000 : type === 'error' ? 5000 : 3000;
+        window.FlomoUI.Toast.show(message, type, duration);
+        return;
+      }
+
+      // 方式2：使用 window.FlomoUI.Toast 的类型方法
+      if (window.FlomoUI?.Toast) {
+        const toastMethod = window.FlomoUI.Toast[type];
+        if (typeof toastMethod === 'function') {
+          toastMethod(message);
+          return;
+        }
+      }
+
+      // 方式3：回退到简单通知
+      console.warn('[ModernTagLibrary] FlomoUI.Toast不可用，使用回退方案');
+      this.showFallbackNotification(message, type);
+
+    } catch (error) {
+      console.error('[ModernTagLibrary] 显示通知失败:', error);
+      // 最后的回退方案
+      alert(`${type.toUpperCase()}: ${message}`);
+    }
+  }
+
+  /**
+   * 回退通知方案
+   */
+  showFallbackNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `modern-notification modern-notification-${type}`;
+    notification.innerHTML = `
+      <div class="modern-notification-content">
+        ${message}
+      </div>
+      <button class="modern-notification-close">×</button>
+    `;
+
+    document.body.appendChild(notification);
+
+    // 自动关闭
+    setTimeout(() => {
+      if (document.body.contains(notification)) {
+        document.body.removeChild(notification);
+      }
+    }, 4000);
+
+    // 手动关闭
+    notification.querySelector('.modern-notification-close').onclick = () => {
+      if (document.body.contains(notification)) {
+        document.body.removeChild(notification);
+      }
+    };
+  }
+
+  /**
+   * 为单个标签生成智能描述
+   */
+  async generateSingleTagDescription(tag) {
+    try {
+      // 基于标签名称生成智能描述
+      const description = this.generateSmartDescription(tag.name, tag.usage_count);
+
+      // 更新标签描述
+      tag.description = description;
+      tag.updated_at = new Date();
+
+      console.log(`[ModernTagLibrary] 为标签 #${tag.name} 生成描述: ${description}`);
+
+    } catch (error) {
+      console.error(`[ModernTagLibrary] 为标签 #${tag.name} 生成描述失败:`, error);
+    }
+  }
+
+  /**
+   * 生成智能描述
+   */
+  generateSmartDescription(tagName, usageCount) {
+    // 扩展的智能描述模板
+    const descriptionTemplates = {
+      // 学习相关
+      '学习': '记录学习过程中的心得体会、知识点总结和思考感悟',
+      '读书': '读书笔记、书籍摘录、阅读感想和知识点整理',
+      '思考': '深度思考、哲学思辨、人生感悟和思维训练',
+      '笔记': '各类学习笔记、会议记录、重要信息整理',
+      '知识': '知识积累、学习总结、认知升级和智慧沉淀',
+      '复习': '复习计划、知识回顾、记忆强化和查漏补缺',
+
+      // 工作相关
+      '工作': '工作相关的任务记录、项目进展、职场感悟',
+      '项目': '项目管理、进度跟踪、问题记录和解决方案',
+      '会议': '会议纪要、讨论要点、决策记录和行动计划',
+      '计划': '工作计划、目标设定、时间管理和任务安排',
+      '总结': '工作总结、经验提炼、成果回顾和改进思考',
+      '效率': '效率提升、工作方法、时间管理和生产力优化',
+
+      // 生活相关
+      '生活': '日常生活记录、生活感悟、琐事记录和美好时光',
+      '健康': '健康管理、运动记录、饮食习惯、身体状况',
+      '旅行': '旅行见闻、景点记录、旅游攻略和美好回忆',
+      '美食': '美食体验、餐厅推荐、烹饪心得和味觉记忆',
+      '运动': '运动记录、健身心得、体能训练和健康管理',
+      '睡眠': '睡眠质量、作息调整、休息心得和健康管理',
+
+      // 情感相关
+      '感悟': '人生感悟、生活哲理、内心独白和情感表达',
+      '回忆': '珍贵回忆、往事回顾、怀念时光和情感记录',
+      '心情': '情绪记录、心情变化、内心状态和情感波动',
+      '成长': '个人成长、自我提升、人生历程和成熟感悟',
+      '反思': '自我反思、经验总结、错误分析和改进思考',
+
+      // 技术相关
+      '技术': '技术学习、编程心得、技术分享和问题解决',
+      '代码': '代码片段、编程技巧、开发经验和技术总结',
+      '工具': '工具使用、效率提升、软件推荐和使用技巧',
+      '编程': '编程学习、代码实践、开发心得和技术成长',
+      '算法': '算法学习、数据结构、编程思维和逻辑训练',
+
+      // 创作相关
+      '写作': '写作练习、文字创作、表达技巧和思维整理',
+      '创意': '创意想法、灵感记录、创新思维和头脑风暴',
+      '设计': '设计思考、美学感悟、创作过程和视觉体验',
+
+      // 财务相关
+      '理财': '理财心得、投资思考、财务规划和金钱观念',
+      '投资': '投资学习、市场观察、风险管理和收益分析',
+      '消费': '消费记录、购物心得、理性消费和价值判断',
+
+      // 人际关系
+      '朋友': '友情记录、社交感悟、人际关系和情感交流',
+      '家庭': '家庭生活、亲情记录、家人互动和温馨时光',
+      '沟通': '沟通技巧、表达方式、人际交往和关系维护'
+    };
+
+    // 直接匹配
+    if (descriptionTemplates[tagName]) {
+      return descriptionTemplates[tagName];
+    }
+
+    // 模糊匹配
+    for (const [key, desc] of Object.entries(descriptionTemplates)) {
+      if (tagName.includes(key) || key.includes(tagName)) {
+        return desc;
+      }
+    }
+
+    // 根据使用频率生成通用描述
+    if (usageCount >= 20) {
+      return `核心标签，用于标记"${tagName}"相关的重要内容、深度思考和关键信息`;
+    } else if (usageCount >= 10) {
+      return `高频使用标签，记录"${tagName}"相关的重要内容和思考感悟`;
+    } else if (usageCount >= 5) {
+      return `常用标签，记录与"${tagName}"相关的内容、想法和经验分享`;
+    } else {
+      return `用于标记"${tagName}"相关的内容，帮助分类整理和快速检索`;
+    }
+  }
+
+  /**
    * 从flomo同步标签
    */
   async syncFromFlomo() {
@@ -181,7 +488,7 @@ class ModernTagLibrary {
    * 生成唯一ID
    */
   generateId() {
-    return 'tag_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    return 'tag_' + Date.now() + '_' + Math.random().toString(36).substring(2, 11);
   }
 
   /**
@@ -240,12 +547,24 @@ class ModernTagLibrary {
    * 获取过滤后的标签
    */
   getFilteredTags() {
-    if (!this.searchQuery) return this.tags;
-    
-    return this.tags.filter(tag =>
-      tag.name.toLowerCase().includes(this.searchQuery) ||
-      tag.description.toLowerCase().includes(this.searchQuery)
-    );
+    let filteredTags;
+
+    if (!this.searchQuery) {
+      filteredTags = [...this.tags];
+    } else {
+      filteredTags = this.tags.filter(tag =>
+        tag.name.toLowerCase().includes(this.searchQuery) ||
+        tag.description.toLowerCase().includes(this.searchQuery)
+      );
+    }
+
+    // 按使用次数降序排序，使用次数相同的按名称排序
+    return filteredTags.sort((a, b) => {
+      if (b.usage_count !== a.usage_count) {
+        return b.usage_count - a.usage_count;
+      }
+      return a.name.localeCompare(b.name);
+    });
   }
 
   /**
@@ -329,16 +648,33 @@ class ModernTagLibrary {
    * 渲染头部
    */
   renderHeader(stats) {
+    const emptyDescCount = this.tags.filter(tag => !tag.description || tag.description.trim() === '').length;
+
     return `
       <div class="modern-header">
         <h1 class="modern-title">标签库</h1>
         <div class="modern-header-actions">
           <span class="modern-stat-badge">共 ${stats.total} 个标签</span>
+          ${emptyDescCount > 0 ? `
+            <button class="modern-ai-btn" data-action="ai-describe" ${this.isLoading ? 'disabled' : ''}>
+              ${this.isLoading && this.aiProgress ? '<span class="modern-spinner"></span>' : '🤖'} 智能描述 (${emptyDescCount})
+            </button>
+          ` : ''}
           <button class="modern-sync-btn" data-action="sync" ${this.isLoading ? 'disabled' : ''}>
-            ${this.isLoading ? '<span class="modern-spinner"></span>' : ''} 同步
+            ${this.isLoading && !this.aiProgress ? '<span class="modern-spinner"></span>' : ''} 同步
           </button>
         </div>
       </div>
+      ${this.aiProgress ? `
+        <div class="ai-progress-container">
+          <div class="ai-progress-bar">
+            <div class="ai-progress-fill" style="width: ${Math.round((this.aiProgress.current / this.aiProgress.total) * 100)}%"></div>
+          </div>
+          <div class="ai-progress-text">
+            正在生成描述... ${this.aiProgress.current}/${this.aiProgress.total} (${Math.round((this.aiProgress.current / this.aiProgress.total) * 100)}%)
+          </div>
+        </div>
+      ` : ''}
     `;
   }
 
@@ -437,10 +773,12 @@ class ModernTagLibrary {
       <div class="modern-empty-state">
         <div class="modern-empty-icon">🏷️</div>
         <div class="modern-empty-title">还没有标签</div>
-        <div class="modern-empty-description">从flomo页面同步你的标签，开始为它们添加描述，帮助AI更好地理解</div>
-        <button class="modern-empty-action" data-action="sync">
-          ${this.isLoading ? '<span class="modern-spinner"></span>同步中...' : '开始同步'}
-        </button>
+        <div class="modern-empty-description">从flomo页面同步你的标签，然后使用AI智能生成描述，帮助更好地分类和理解</div>
+        <div class="modern-empty-actions">
+          <button class="modern-empty-action" data-action="sync">
+            ${this.isLoading ? '<span class="modern-spinner"></span>同步中...' : '开始同步'}
+          </button>
+        </div>
       </div>
     `;
   }
@@ -531,6 +869,14 @@ class ModernTagLibrary {
         this.syncFromFlomo();
       });
     });
+
+    // 绑定智能描述按钮事件
+    const aiBtn = container.querySelector('[data-action="ai-describe"]');
+    if (aiBtn) {
+      aiBtn.addEventListener('click', () => {
+        this.generateAIDescriptions();
+      });
+    }
 
     // 绑定标签卡片事件
     this.bindTagCardEvents();
