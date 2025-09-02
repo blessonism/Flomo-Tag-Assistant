@@ -2035,7 +2035,7 @@ window.FlomoUI.Styles = class Styles {
         justify-content: space-between;
         padding: 16px;
         background: rgba(255, 255, 255, 0.4);
-        border: 2px solid transparent;
+        border: 1px solid transparent;
         border-radius: 12px;
         cursor: pointer;
         transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -2043,26 +2043,10 @@ window.FlomoUI.Styles = class Styles {
         overflow: hidden;
       }
 
-      .ai-rec-item::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: linear-gradient(90deg, transparent, var(--accent), transparent);
-        opacity: 0;
-        transition: opacity 0.25s ease;
-      }
-
       .ai-rec-item.ai-rec-primary {
         background: linear-gradient(135deg, rgba(48, 207, 121, 0.08), rgba(48, 207, 121, 0.04));
         border-color: rgba(48, 207, 121, 0.12);
         transform: scale(1.02);
-      }
-
-      .ai-rec-item.ai-rec-primary::before {
-        opacity: 1;
       }
 
       .ai-rec-item:hover {
@@ -2076,10 +2060,6 @@ window.FlomoUI.Styles = class Styles {
         background: linear-gradient(135deg, rgba(48, 207, 121, 0.12), rgba(48, 207, 121, 0.06));
         border-color: var(--accent);
         transform: translateY(-1px);
-      }
-
-      .ai-rec-item.selected::before {
-        opacity: 1;
       }
 
       .ai-rec-content {
