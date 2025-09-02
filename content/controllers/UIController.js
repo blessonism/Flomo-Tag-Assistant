@@ -155,8 +155,8 @@ window.FlomoUI.UIController = class UIController {
         this.handleClearSelection();
       });
 
-      this.components.panel.addEventListener('batch:select-visible', () => {
-        this.handleSelectVisibleNotes();
+      this.components.panel.addEventListener('batch:select-untagged', () => {
+        this.handleSelectUntaggedNotes();
       });
 
       this.components.panel.addEventListener('batch:invert-selection', () => {
@@ -1053,11 +1053,11 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
-   * 处理选择可见笔记
+   * 处理选择无标签笔记
    */
-  static handleSelectVisibleNotes() {
+  static handleSelectUntaggedNotes() {
     if (window.FlomoUI?.SelectionController) {
-      window.FlomoUI.SelectionController.selectVisibleNotes();
+      window.FlomoUI.SelectionController.selectUntaggedNotes();
     }
   }
 

@@ -1154,6 +1154,7 @@ window.FlomoUI.Styles = class Styles {
 
       .flomo-input-group {
         margin: 12px 0;
+        margin-bottom: 0;
       }
 
       .flomo-input-group label {

@@ -178,26 +178,34 @@ window.FlomoUI.SelectionController = class SelectionController {
   }
 
   /**
-   * 选择可见笔记
+   * 选择无标签笔记
    */
-  static selectVisibleNotes() {
-    const noteElements = window.FlomoDOM?.SelectorManager?.findGlobalElements('note') || [];
-    
-    noteElements.forEach(noteElement => {
-      const rect = noteElement.getBoundingClientRect();
-      const isVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
-      
-      if (isVisible) {
-        const noteData = window.FlomoDOM?.NoteExtractor?.extract(noteElement);
-        if (noteData) {
-          this.selectNote(noteData);
-        }
+  static selectUntaggedNotes() {
+    const allNotes = window.FlomoDOM?.NotesCollector?.getAllNotes() || [];
+    let untaggedCount = 0;
+
+    allNotes.forEach(noteData => {
+      // 检查笔记是否有标签
+      const hasTags = noteData.tags && noteData.tags.length > 0;
+
+      if (!hasTags) {
+        this.selectNote(noteData);
+        untaggedCount++;
       }
     });
 
-    this.selectionMode = 'visible';
+    this.selectionMode = 'untagged';
     this.refreshSelectionUI();
     this.notifySelectionChanged();
+
+    // 显示选择结果
+    if (window.FlomoUI?.Toast) {
+      if (untaggedCount > 0) {
+        window.FlomoUI.Toast.success(`已选择 ${untaggedCount} 条无标签笔记`);
+      } else {
+        window.FlomoUI.Toast.info('没有找到无标签的笔记');
+      }
+    }
   }
 
   /**

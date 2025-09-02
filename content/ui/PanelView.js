@@ -151,7 +151,7 @@ window.FlomoUI.PanelView = class PanelView {
             <div class="flomo-selection-controls">
               <button id="flomo-select-all" class="flomo-button secondary">全选</button>
               <button id="flomo-clear-selection" class="flomo-button secondary">清空</button>
-              <button id="flomo-select-visible" class="flomo-button secondary">选择可见</button>
+              <button id="flomo-select-untagged" class="flomo-button secondary">选择无标签</button>
               <button id="flomo-invert-selection" class="flomo-button secondary">反选</button>
             </div>
           </div>
@@ -1028,7 +1028,7 @@ window.FlomoUI.PanelView = class PanelView {
     // 选择控制按钮
     const selectAllBtn = this.panel.querySelector('#flomo-select-all');
     const clearSelectionBtn = this.panel.querySelector('#flomo-clear-selection');
-    const selectVisibleBtn = this.panel.querySelector('#flomo-select-visible');
+    const selectUntaggedBtn = this.panel.querySelector('#flomo-select-untagged');
     const invertSelectionBtn = this.panel.querySelector('#flomo-invert-selection');
 
     selectAllBtn?.addEventListener('click', () => {
@@ -1039,8 +1039,8 @@ window.FlomoUI.PanelView = class PanelView {
       this.panel.dispatchEvent(new CustomEvent('batch:clear-selection'));
     });
 
-    selectVisibleBtn?.addEventListener('click', () => {
-      this.panel.dispatchEvent(new CustomEvent('batch:select-visible'));
+    selectUntaggedBtn?.addEventListener('click', () => {
+      this.panel.dispatchEvent(new CustomEvent('batch:select-untagged'));
     });
 
     invertSelectionBtn?.addEventListener('click', () => {
