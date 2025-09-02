@@ -653,6 +653,52 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
+   * 🎨 显示AI审计智能加载状态
+   */
+  static showAuditIntelligentLoadingState() {
+    const messages = [
+      '🔍 AI正在扫描你的标签体系...',
+      '🧠 深度分析标签语义关系...',
+      '📊 评估标签使用模式...',
+      '🎯 识别优化机会...',
+      '✨ 生成专业审计报告...'
+    ];
+
+    // 存储toast引用，用于主动清理
+    let activeAuditToasts = [];
+
+    const showMessage = (index) => {
+      if (index >= messages.length) return;
+
+      // 显示当前消息，使用更长的持续时间以实现重叠效果
+      const toast = window.FlomoUI?.Toast?.info(messages[index], 3000);
+      if (toast) {
+        activeAuditToasts.push(toast);
+      }
+
+      // 计划下一条消息
+      if (index + 1 < messages.length) {
+        setTimeout(() => showMessage(index + 1), 1200);
+      }
+    };
+
+    // 开始显示消息序列
+    showMessage(0);
+
+    // 返回清理函数，供外部在需要时调用
+    return () => {
+      activeAuditToasts.forEach(toast => {
+        if (toast && typeof toast.remove === 'function') {
+          toast.remove();
+        } else if (toast && toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      });
+      activeAuditToasts = [];
+    };
+  }
+
+  /**
    * 🛠️ 智能错误处理和用户引导
    */
   static handleRecommendationError(error, noteCount) {
@@ -738,8 +784,8 @@ window.FlomoUI.UIController = class UIController {
     console.log('[UIController] handleAuditTags 方法被调用');
 
     try {
-      // 显示持续性进度提示
-      window.FlomoUI?.Toast?.info('AI审计进行中...', 0);
+      // 🎨 显示智能加载状态 - 学习智能推荐的Toast机制
+      const clearAuditToasts = this.showAuditIntelligentLoadingState();
       console.log('[UIController] 开始AI审计流程');
 
       // 获取所有标签 - 使用多种方式确保获取成功
@@ -854,7 +900,12 @@ window.FlomoUI.UIController = class UIController {
             }
           });
         }
-        
+
+        // 🧹 清理智能加载状态Toast
+        if (typeof clearAuditToasts === 'function') {
+          clearAuditToasts();
+        }
+
         setTimeout(() => {
           window.FlomoUI?.Toast?.success('AI审计完成 ✨', 1000);
         }, 200);
@@ -871,16 +922,14 @@ window.FlomoUI.UIController = class UIController {
         throw new Error(errorMsg);
       }
     } catch (error) {
-      // 隐藏进度提示
-      if (window.FlomoUI?.Toast?.clearAll) {
-        window.FlomoUI.Toast.clearAll(); // 清除所有当前toast
+      // 🧹 清理智能加载状态Toast
+      if (typeof clearAuditToasts === 'function') {
+        clearAuditToasts();
       } else {
-        // 备用方案：手动移除持久性toast
-        document.querySelectorAll('.flomo-toast').forEach(toast => {
-          if (toast.textContent?.includes('AI审计进行中')) {
-            toast.remove();
-          }
-        });
+        // 备用方案：清除所有Toast
+        if (window.FlomoUI?.Toast?.clearAll) {
+          window.FlomoUI.Toast.clearAll();
+        }
       }
       
       console.error('AI审计失败:', error);

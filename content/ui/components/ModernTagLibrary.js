@@ -69,7 +69,7 @@ class ModernTagLibrary {
     // 显示确认对话框
     const confirmed = await this.showConfirmDialog(
       `即将为 ${emptyDescTags.length} 个标签生成智能描述`,
-      `将按使用频率优先处理，预计需要 ${Math.ceil(emptyDescTags.length / 10)} 批次完成。是否继续？`
+      `将按使用频率优先处理，预计需要 ${Math.ceil(emptyDescTags.length / 5)} 批次完成。是否继续？`
     );
 
     if (!confirmed) return;
@@ -81,7 +81,7 @@ class ModernTagLibrary {
 
       console.log('[ModernTagLibrary] 开始批量生成AI描述...');
 
-      // 批量处理，每次处理5个标签（减少批次大小，提供更细粒度的进度反馈）
+      // 批量处理，每次处理5个标签
       const batchSize = 5;
       let processedCount = 0;
 
@@ -190,6 +190,52 @@ class ModernTagLibrary {
         }
       };
     });
+  }
+
+  /**
+   * 🎨 智能加载状态展示 - 学习智能推荐的Toast机制
+   */
+  showIntelligentLoadingState(tagCount) {
+    const messages = [
+      `🤖 AI正在分析 ${tagCount} 个标签...`,
+      '🧠 理解标签语义中...',
+      '🔍 匹配最佳描述模板...',
+      '✨ 生成智能描述...'
+    ];
+
+    // 存储toast引用，用于主动清理
+    this.activeToasts = [];
+
+    const showMessage = (index) => {
+      if (index >= messages.length) return;
+
+      // 显示当前消息，使用更长的持续时间以实现重叠效果
+      const toast = window.FlomoUI?.Toast?.info(messages[index], 2800);
+      if (toast) {
+        this.activeToasts.push(toast);
+      }
+
+      // 计划下一条消息
+      if (index + 1 < messages.length) {
+        setTimeout(() => showMessage(index + 1), 1000);
+      }
+    };
+
+    // 开始显示消息序列
+    showMessage(0);
+  }
+
+  /**
+   * 🔄 实时进度Toast反馈
+   */
+  showProgressToast(message, current, total) {
+    const percentage = Math.round((current / total) * 100);
+    const progressMessage = `${message} ${current}/${total} (${percentage}%)`;
+
+    // 使用短时间的info toast，创造实时更新的效果
+    if (window.FlomoUI?.Toast?.info) {
+      window.FlomoUI.Toast.info(progressMessage, 1500);
+    }
   }
 
   /**
