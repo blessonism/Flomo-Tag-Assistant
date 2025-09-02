@@ -267,10 +267,10 @@ class ModernTagLibrary {
   render() {
     const container = document.querySelector('.modern-tag-library-container');
     if (!container) return;
-    
+
     const filteredTags = this.getFilteredTags();
     const stats = this.getStats();
-    
+
     container.innerHTML = `
       <div class="modern-tag-library">
         ${this.renderHeader(stats)}
@@ -279,6 +279,9 @@ class ModernTagLibrary {
         ${this.renderTagGrid(filteredTags)}
       </div>
     `;
+
+    // 重新绑定事件监听器
+    this.bindEventListeners();
   }
 
   /**
@@ -303,12 +306,11 @@ class ModernTagLibrary {
       <div class="modern-search-container">
         <div class="modern-search-wrapper">
           <span class="modern-search-icon">🔍</span>
-          <input 
-            type="text" 
-            class="modern-search-input" 
+          <input
+            type="text"
+            class="modern-search-input"
             placeholder="搜索标签名称或描述..."
             value="${this.searchQuery}"
-            oninput="window.modernTagLibrary.searchTags(this.value)"
           >
         </div>
       </div>
@@ -356,18 +358,17 @@ class ModernTagLibrary {
       <div class="modern-tag-card ${isEditing ? 'editing' : ''}" data-tag-id="${tag.id}">
         <div class="modern-tag-header">
           <span class="modern-tag-name">#${tag.name}</span>
-          ${isEditing ? 
-            '<button class="modern-save-btn" onclick="window.modernTagLibrary.saveEditFromCard(\''+tag.id+'\')">✓</button>' :
-            '<button class="modern-edit-btn" onclick="window.modernTagLibrary.startEdit(\''+tag.id+'\')">✏️</button>'
+          ${isEditing ?
+            '<button class="modern-save-btn">✓</button>' :
+            '<button class="modern-edit-btn">✏️</button>'
           }
         </div>
         
         <div class="modern-tag-content">
           ${isEditing ? `
-            <textarea 
-              class="modern-edit-textarea" 
+            <textarea
+              class="modern-edit-textarea"
               placeholder="在此输入标签描述，帮助AI更好地理解这个标签的含义..."
-              onkeydown="window.modernTagLibrary.handleEditKeydown(event, '${tag.id}')"
             >${tag.description}</textarea>
           ` : `
             <div class="modern-tag-description ${!hasDescription ? 'empty' : ''}">
@@ -393,7 +394,7 @@ class ModernTagLibrary {
         <div class="modern-empty-icon">🏷️</div>
         <div class="modern-empty-title">还没有标签</div>
         <div class="modern-empty-description">从flomo页面同步你的标签，开始为它们添加描述，帮助AI更好地理解</div>
-        <button class="modern-empty-action" onclick="window.modernTagLibrary.syncFromFlomo()">
+        <button class="modern-empty-action" data-action="sync">
           ${this.isLoading ? '<span class="modern-spinner"></span>同步中...' : '开始同步'}
         </button>
       </div>
@@ -461,6 +462,57 @@ class ModernTagLibrary {
       if (e.key === 'Escape' && this.editingTagId) {
         this.cancelEdit();
       }
+    });
+  }
+
+  /**
+   * 绑定动态生成元素的事件监听器
+   */
+  bindEventListeners() {
+    const container = document.querySelector('.modern-tag-library-container');
+    if (!container) return;
+
+    // 绑定搜索框事件
+    const searchInput = container.querySelector('.modern-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        this.searchTags(e.target.value);
+      });
+    }
+
+    // 绑定同步按钮事件
+    const syncBtn = container.querySelector('[data-action="sync"]');
+    if (syncBtn) {
+      syncBtn.addEventListener('click', () => {
+        this.syncFromFlomo();
+      });
+    }
+
+    // 绑定编辑按钮事件
+    const editBtns = container.querySelectorAll('.modern-edit-btn');
+    editBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tagId = e.target.closest('[data-tag-id]').dataset.tagId;
+        this.startEdit(tagId);
+      });
+    });
+
+    // 绑定保存按钮事件
+    const saveBtns = container.querySelectorAll('.modern-save-btn');
+    saveBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tagId = e.target.closest('[data-tag-id]').dataset.tagId;
+        this.saveEditFromCard(tagId);
+      });
+    });
+
+    // 绑定文本框键盘事件
+    const textareas = container.querySelectorAll('.modern-edit-textarea');
+    textareas.forEach(textarea => {
+      textarea.addEventListener('keydown', (e) => {
+        const tagId = e.target.closest('[data-tag-id]').dataset.tagId;
+        this.handleEditKeydown(e, tagId);
+      });
     });
   }
 }

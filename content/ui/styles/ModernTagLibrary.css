@@ -60,7 +60,7 @@
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: var(--modern-space-6);
+  padding: var(--modern-space-4);
   font-family: var(--modern-font-family);
   background: var(--modern-gray-50);
   min-height: 100vh;
@@ -86,7 +86,7 @@
 }
 
 .modern-title {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--modern-gray-900);
   margin: 0;
@@ -107,7 +107,7 @@
   background: var(--modern-gray-100);
   color: var(--modern-gray-700);
   border-radius: var(--modern-radius-lg);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   border: 1px solid var(--modern-gray-200);
 }
@@ -233,7 +233,7 @@
 }
 
 .modern-tag-name {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--modern-primary);
   font-family: var(--modern-font-mono);
@@ -242,8 +242,8 @@
 
 .modern-edit-btn,
 .modern-save-btn {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: var(--modern-radius-md);
   background: var(--modern-gray-100);
@@ -253,7 +253,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .modern-edit-btn:hover {
@@ -277,7 +277,7 @@
 }
 
 .modern-tag-description {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--modern-gray-700);
   padding: var(--modern-space-3);
@@ -304,7 +304,7 @@
   padding: var(--modern-space-3);
   border: 2px solid var(--modern-primary);
   border-radius: var(--modern-radius-md);
-  font-size: 15px;
+  font-size: 14px;
   font-family: var(--modern-font-family);
   line-height: 1.5;
   resize: vertical;
@@ -354,14 +354,14 @@
 }
 
 .modern-empty-title {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--modern-gray-700);
   margin-bottom: var(--modern-space-2);
 }
 
 .modern-empty-description {
-  font-size: 16px;
+  font-size: 15px;
   margin-bottom: var(--modern-space-6);
   max-width: 400px;
   margin-left: auto;
@@ -375,7 +375,7 @@
   color: white;
   border: none;
   border-radius: var(--modern-radius-lg);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: var(--modern-transition);
@@ -401,7 +401,7 @@
   }
   
   .modern-title {
-    font-size: 24px;
+    font-size: 20px;
   }
   
   .modern-tag-grid {

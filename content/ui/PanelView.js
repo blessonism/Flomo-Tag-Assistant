@@ -380,10 +380,15 @@ window.FlomoUI.PanelView = class PanelView {
     try {
       console.log('[PanelView] 初始化现代化标签库...');
 
-      // 确保现代化标签库组件已加载
+      // 确保现代化标签库组件已加载，如果没有则创建
       if (!window.modernTagLibrary) {
-        console.warn('[PanelView] ModernTagLibrary组件未加载');
-        return;
+        console.log('[PanelView] 创建ModernTagLibrary实例...');
+        if (window.FlomoUI?.ModernTagLibrary) {
+          window.modernTagLibrary = new window.FlomoUI.ModernTagLibrary();
+        } else {
+          console.error('[PanelView] ModernTagLibrary类未找到');
+          return;
+        }
       }
 
       // 获取标签库容器
@@ -409,6 +414,7 @@ window.FlomoUI.PanelView = class PanelView {
             <div style="font-size: 48px; margin-bottom: 16px;">😕</div>
             <div style="font-size: 16px; margin-bottom: 8px;">标签库加载失败</div>
             <div style="font-size: 14px; color: #999;">请刷新页面重试</div>
+            <button onclick="window.PanelView.initializeModernTagLibrary()" style="margin-top: 12px; padding: 8px 16px; background: #007AFF; color: white; border: none; border-radius: 6px; cursor: pointer;">重试</button>
           </div>
         `;
       }
