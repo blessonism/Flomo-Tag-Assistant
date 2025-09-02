@@ -378,84 +378,82 @@ class TagLibraryManager {
   }
 
   /**
-   * 渲染主界面
+   * 渲染主界面 - 苹果风格设计
    */
   render() {
     // 如果还没有初始化完成，显示加载状态
     if (!this.library) {
       return `
-        <div class="tag-library-manager">
-          <div class="tlm-loading">
-            <div class="loading-spinner">⏳</div>
-            <div class="loading-text">正在加载标签库...</div>
+        <div class="apple-style tag-library-manager">
+          <div class="apple-empty-state">
+            <div class="apple-spinner"></div>
+            <div class="apple-empty-state-title">正在加载标签库</div>
+            <div class="apple-empty-state-description">请稍候，正在准备您的标签管理体验</div>
           </div>
         </div>
       `;
     }
 
     return `
-      <div class="tag-library-manager">
-        ${this.renderHeader()}
-        ${this.renderToolbar()}
-        ${this.renderContent()}
+      <div class="apple-style tag-library-manager">
+        ${this.renderAppleHeader()}
+        ${this.renderAppleToolbar()}
+        ${this.renderAppleContent()}
       </div>
     `;
   }
 
   /**
-   * 渲染头部
+   * 渲染苹果风格头部
    */
-  renderHeader() {
+  renderAppleHeader() {
     const stats = this.library?.statistics || { total_tags: 0, total_categories: 0 };
     return `
-      <div class="tlm-header">
-        <div class="tlm-title">
-          <h2>🏷️ 标签库管理</h2>
-          <div class="tlm-stats">
-            <span class="stat-item">
-              <span class="stat-value">${stats.total_tags || 0}</span>
-              <span class="stat-label">标签</span>
-            </span>
-            <span class="stat-item">
-              <span class="stat-value">${stats.total_categories || 0}</span>
-              <span class="stat-label">分类</span>
-            </span>
+      <div class="apple-header">
+        <div class="apple-header-content">
+          <div class="apple-header-title">
+            <h1>标签库</h1>
+            <div class="apple-header-subtitle">
+              <span class="apple-badge">${stats.total_tags || 0} 个标签</span>
+              <span class="apple-badge">${stats.total_categories || 0} 个分类</span>
+            </div>
           </div>
-        </div>
-        <div class="tlm-actions">
-          <button class="tlm-btn secondary" data-action="sync">
-            <span class="btn-icon">🔄</span>
-            同步flomo
-          </button>
-          <button class="tlm-btn secondary" data-action="import-export">
-            <span class="btn-icon">📁</span>
-            导入导出
-          </button>
-          <button class="tlm-btn primary" data-action="create">
-            <span class="btn-icon">➕</span>
-            新建标签
-          </button>
+          <div class="apple-header-actions">
+            <button class="apple-btn apple-btn-text" data-action="sync">
+              <span class="apple-btn-icon">↻</span>
+              同步flomo
+            </button>
+            <button class="apple-btn apple-btn-text" data-action="import-export">
+              <span class="apple-btn-icon">⇅</span>
+              导入导出
+            </button>
+            <button class="apple-btn apple-btn-primary" data-action="create">
+              <span class="apple-btn-icon">+</span>
+              新建标签
+            </button>
+          </div>
         </div>
       </div>
     `;
   }
 
   /**
-   * 渲染工具栏
+   * 渲染苹果风格工具栏
    */
-  renderToolbar() {
+  renderAppleToolbar() {
     return `
-      <div class="tlm-toolbar">
-        <div class="tlm-search">
-          <input type="text" 
-                 class="search-input" 
-                 placeholder="搜索标签名称、描述或关键词..."
-                 value="${this.searchQuery}">
-          <span class="search-icon">🔍</span>
+      <div class="apple-toolbar">
+        <div class="apple-search-section">
+          <div class="apple-search-wrapper">
+            <input type="text" 
+                   class="apple-input apple-input-search" 
+                   placeholder="搜索标签名称、描述或关键词..."
+                   value="${this.searchQuery}">
+          </div>
         </div>
         
-        <div class="tlm-filters">
-          <select class="category-filter">
+        <div class="apple-filters">
+          <select class="apple-input apple-category-filter">
             <option value="all">所有分类</option>
             ${(this.library?.categories || []).map(cat =>
               `<option value="${cat.id}" ${this.selectedCategory === cat.id ? 'selected' : ''}>
@@ -464,14 +462,14 @@ class TagLibraryManager {
             ).join('')}
           </select>
 
-          <div class="view-toggle">
-            <button class="view-btn ${this.currentView === 'list' ? 'active' : ''}"
+          <div class="apple-view-toggle">
+            <button class="apple-btn apple-btn-text apple-view-btn ${this.currentView === 'list' ? 'active' : ''}"
                     data-view="list" title="列表视图">
-              📋
+              <span class="apple-btn-icon">☰</span>
             </button>
-            <button class="view-btn ${this.currentView === 'grid' ? 'active' : ''}"
+            <button class="apple-btn apple-btn-text apple-view-btn ${this.currentView === 'grid' ? 'active' : ''}"
                     data-view="grid" title="网格视图">
-              ⊞
+              <span class="apple-btn-icon">⊞</span>
             </button>
           </div>
         </div>
@@ -480,115 +478,173 @@ class TagLibraryManager {
   }
 
   /**
-   * 渲染内容区域
+   * 渲染苹果风格内容区域
    */
-  renderContent() {
+  renderAppleContent() {
     const filteredTags = this.getFilteredTags();
     
     if (filteredTags.length === 0) {
-      return this.renderEmptyState();
+      return this.renderAppleEmptyState();
     }
     
     return `
-      <div class="tlm-content">
-        ${this.currentView === 'list' ? this.renderListView(filteredTags) : this.renderGridView(filteredTags)}
+      <div class="apple-content">
+        ${this.currentView === 'list' ? this.renderAppleListView(filteredTags) : this.renderAppleGridView(filteredTags)}
       </div>
     `;
   }
 
   /**
-   * 渲染列表视图
+   * 渲染苹果风格列表视图
    */
-  renderListView(tags) {
+  renderAppleListView(tags) {
     return `
-      <div class="tlm-list-view">
-        <div class="list-header">
-          <div class="list-actions">
-            <button class="tlm-btn small" data-action="select-all"
+      <div class="apple-list-view">
+        <div class="apple-list-header">
+          <div class="apple-list-actions">
+            <button class="apple-btn apple-btn-sm" data-action="select-all"
                     ${this.selectedTags.size === tags.length ? 'disabled' : ''}>
               全选
             </button>
-            <button class="tlm-btn small secondary" data-action="clear-selection"
+            <button class="apple-btn apple-btn-sm apple-btn-secondary" data-action="clear-selection"
                     ${this.selectedTags.size === 0 ? 'disabled' : ''}>
               取消选择
             </button>
-            <button class="tlm-btn small danger" data-action="delete-selected"
-                    ${this.selectedTags.size === 0 ? 'disabled' : ''}>
-              删除选中 (${this.selectedTags.size})
-            </button>
+            ${this.selectedTags.size > 0 ? `
+              <button class="apple-btn apple-btn-sm apple-btn-danger" data-action="delete-selected">
+                删除选中 (${this.selectedTags.size})
+              </button>
+            ` : ''}
           </div>
         </div>
         
-        <div class="tag-list">
-          ${tags.map(tag => this.renderTagListItem(tag)).join('')}
+        <div class="apple-list">
+          ${tags.map(tag => this.renderAppleTagListItem(tag)).join('')}
         </div>
       </div>
     `;
   }
 
   /**
-   * 渲染网格视图
+   * 渲染苹果风格网格视图
    */
-  renderGridView(tags) {
+  renderAppleGridView(tags) {
     return `
-      <div class="tlm-grid-view">
-        <div class="tag-grid">
-          ${tags.map(tag => this.renderTagGridItem(tag)).join('')}
+      <div class="apple-grid-view">
+        <div class="apple-grid">
+          ${tags.map(tag => this.renderAppleTagGridItem(tag)).join('')}
         </div>
       </div>
     `;
   }
 
   /**
-   * 渲染标签列表项
+   * 渲染苹果风格标签列表项
    */
-  renderTagListItem(tag) {
+  renderAppleTagListItem(tag) {
     const category = (this.library?.categories || []).find(c => c.id === tag.category);
     const isSelected = this.selectedTags.has(tag.id);
     
     return `
-      <div class="tag-list-item ${isSelected ? 'selected' : ''}" data-tag-id="${tag.id}">
-        <div class="tag-checkbox">
+      <div class="apple-card apple-list-item ${isSelected ? 'selected' : ''}" data-tag-id="${tag.id}">
+        <div class="apple-list-item-content">
+          <div class="apple-list-item-main">
+            <div class="apple-list-item-checkbox">
+              <input type="checkbox"
+                     ${isSelected ? 'checked' : ''}
+                     data-tag-id="${tag.id}">
+            </div>
+            
+            <div class="apple-list-item-info">
+              <div class="apple-list-item-header">
+                <div class="apple-list-item-title">
+                  <span class="apple-tag-name" style="color: ${tag.color || 'var(--apple-primary)'}">${tag.name}</span>
+                  ${tag.is_favorite ? '<span class="apple-tag-favorite">★</span>' : ''}
+                </div>
+                <div class="apple-list-item-meta">
+                  <span class="apple-badge apple-badge-primary">${category?.icon || '📝'} ${category?.name || '默认分类'}</span>
+                  <span class="apple-text-sm">使用 ${tag.usage_count || 0} 次</span>
+                </div>
+              </div>
+              
+              ${tag.description ? `
+                <div class="apple-list-item-description">
+                  ${tag.description}
+                </div>
+              ` : ''}
+              
+              ${tag.keywords.length > 0 ? `
+                <div class="apple-list-item-keywords">
+                  <span class="apple-text-xs apple-gray-5">关键词:</span>
+                  ${tag.keywords.slice(0, 5).map(keyword => 
+                    `<span class="apple-tag">${keyword}</span>`
+                  ).join('')}
+                  ${tag.keywords.length > 5 ? `<span class="apple-text-xs apple-gray-5">+${tag.keywords.length - 5}</span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+          
+          <div class="apple-list-item-actions">
+            <button class="apple-btn apple-btn-text apple-btn-sm" data-action="edit" data-tag-id="${tag.id}" title="编辑">
+              <span class="apple-btn-icon">✏</span>
+            </button>
+            <button class="apple-btn apple-btn-text apple-btn-sm" data-action="favorite" data-tag-id="${tag.id}" title="${tag.is_favorite ? '取消收藏' : '收藏'}">
+              <span class="apple-btn-icon">${tag.is_favorite ? '★' : '☆'}</span>
+            </button>
+            <button class="apple-btn apple-btn-text apple-btn-sm apple-btn-danger" data-action="delete" data-tag-id="${tag.id}" title="删除">
+              <span class="apple-btn-icon">🗑</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /**
+   * 渲染苹果风格标签网格项
+   */
+  renderAppleTagGridItem(tag) {
+    const category = (this.library?.categories || []).find(c => c.id === tag.category);
+    const isSelected = this.selectedTags.has(tag.id);
+    
+    return `
+      <div class="apple-card apple-grid-item ${isSelected ? 'selected' : ''}" data-tag-id="${tag.id}">
+        <div class="apple-grid-item-checkbox">
           <input type="checkbox"
                  ${isSelected ? 'checked' : ''}
                  data-tag-id="${tag.id}">
         </div>
         
-        <div class="tag-info">
-          <div class="tag-main">
-            <span class="tag-name" style="color: ${tag.color}">${tag.name}</span>
-            <span class="tag-category" style="background: ${category?.color}20; color: ${category?.color}">
-              ${category?.icon} ${category?.name}
-            </span>
-            ${tag.is_favorite ? '<span class="tag-favorite">⭐</span>' : ''}
+        <div class="apple-grid-item-content">
+          <div class="apple-grid-item-header">
+            <div class="apple-grid-item-title">
+              <span class="apple-tag-name" style="color: ${tag.color || 'var(--apple-primary)'}">${tag.name}</span>
+              ${tag.is_favorite ? '<span class="apple-tag-favorite">★</span>' : ''}
+            </div>
+            <div class="apple-badge apple-badge-primary">${category?.icon || '📝'} ${category?.name || '默认分类'}</div>
           </div>
           
-          <div class="tag-description">
-            ${tag.description || '<span class="no-description">暂无描述</span>'}
-          </div>
+          ${tag.description ? `
+            <div class="apple-grid-item-description">
+              ${tag.description}
+            </div>
+          ` : ''}
           
-          <div class="tag-meta">
-            <span class="usage-count">使用 ${tag.usage_count} 次</span>
-            <span class="created-date">创建于 ${this.formatDate(tag.created_at)}</span>
-            ${tag.keywords.length > 0 ? 
-              `<span class="keywords">关键词: ${tag.keywords.slice(0, 3).join(', ')}${tag.keywords.length > 3 ? '...' : ''}</span>` 
-              : ''
-            }
+          <div class="apple-grid-item-meta">
+            <span class="apple-text-sm">使用 ${tag.usage_count || 0} 次</span>
           </div>
         </div>
         
-        <div class="tag-actions">
-          <button class="action-btn" data-action="edit" data-tag-id="${tag.id}" title="编辑">
-            ✏️
+        <div class="apple-grid-item-actions">
+          <button class="apple-btn apple-btn-text apple-btn-sm" data-action="edit" data-tag-id="${tag.id}" title="编辑">
+            <span class="apple-btn-icon">✏</span>
           </button>
-          <button class="action-btn" data-action="duplicate" data-tag-id="${tag.id}" title="复制">
-            📋
+          <button class="apple-btn apple-btn-text apple-btn-sm" data-action="favorite" data-tag-id="${tag.id}" title="${tag.is_favorite ? '取消收藏' : '收藏'}">
+            <span class="apple-btn-icon">${tag.is_favorite ? '★' : '☆'}</span>
           </button>
-          <button class="action-btn" data-action="favorite" data-tag-id="${tag.id}" title="收藏">
-            ${tag.is_favorite ? '⭐' : '☆'}
-          </button>
-          <button class="action-btn danger" data-action="delete" data-tag-id="${tag.id}" title="删除">
-            🗑️
+          <button class="apple-btn apple-btn-text apple-btn-sm apple-btn-danger" data-action="delete" data-tag-id="${tag.id}" title="删除">
+            <span class="apple-btn-icon">🗑</span>
           </button>
         </div>
       </div>
@@ -596,19 +652,23 @@ class TagLibraryManager {
   }
 
   /**
-   * 渲染空状态
+   * 渲染苹果风格空状态
    */
-  renderEmptyState() {
+  renderAppleEmptyState() {
     return `
-      <div class="tlm-empty-state">
-        <div class="empty-icon">🏷️</div>
-        <h3>暂无标签</h3>
-        <p>开始创建您的第一个标签，或从flomo同步现有标签</p>
-        <div class="empty-actions">
-          <button class="tlm-btn primary" data-action="create">
+      <div class="apple-empty-state">
+        <div class="apple-empty-state-icon">🏷️</div>
+        <div class="apple-empty-state-title">暂无标签</div>
+        <div class="apple-empty-state-description">
+          开始创建您的第一个标签，或从flomo同步现有标签
+        </div>
+        <div class="apple-empty-state-actions">
+          <button class="apple-btn apple-btn-primary" data-action="create">
+            <span class="apple-btn-icon">+</span>
             创建标签
           </button>
-          <button class="tlm-btn secondary" data-action="sync">
+          <button class="apple-btn apple-btn-secondary" data-action="sync">
+            <span class="apple-btn-icon">↻</span>
             从flomo同步
           </button>
         </div>
@@ -1060,37 +1120,37 @@ class TagLibraryManager {
   }
 
   /**
-   * 绑定事件监听器 - 使用原生DOM事件替代内联onclick
+   * 绑定事件监听器 - 苹果风格交互
    */
   bindEventListeners() {
     try {
-      console.log('[TagLibraryManager] 开始绑定事件监听器');
+      console.log('[TagLibraryManager] 开始绑定苹果风格事件监听器');
 
       // 绑定头部按钮事件
-      this.bindHeaderButtons();
+      this.bindAppleHeaderButtons();
       
       // 绑定工具栏事件
-      this.bindToolbarEvents();
+      this.bindAppleToolbarEvents();
       
       // 绑定列表操作事件
-      this.bindListEvents();
+      this.bindAppleListEvents();
       
       // 绑定标签项事件
-      this.bindTagItemEvents();
+      this.bindAppleTagItemEvents();
 
-      console.log('[TagLibraryManager] 事件监听器绑定完成');
+      console.log('[TagLibraryManager] 苹果风格事件监听器绑定完成');
     } catch (error) {
       console.error('[TagLibraryManager] 事件绑定失败:', error);
     }
   }
 
   /**
-   * 绑定头部按钮事件
+   * 绑定苹果风格头部按钮事件
    */
-  bindHeaderButtons() {
-    const syncBtn = document.querySelector('.tlm-header button[data-action="sync"]');
-    const importExportBtn = document.querySelector('.tlm-header button[data-action="import-export"]');
-    const createBtn = document.querySelector('.tlm-header button[data-action="create"]');
+  bindAppleHeaderButtons() {
+    const syncBtn = document.querySelector('.apple-header button[data-action="sync"]');
+    const importExportBtn = document.querySelector('.apple-header button[data-action="import-export"]');
+    const createBtn = document.querySelector('.apple-header button[data-action="create"]');
 
     if (syncBtn) {
       syncBtn.addEventListener('click', (e) => {
@@ -1115,12 +1175,12 @@ class TagLibraryManager {
   }
 
   /**
-   * 绑定工具栏事件
+   * 绑定苹果风格工具栏事件
    */
-  bindToolbarEvents() {
-    const searchInput = document.querySelector('.tlm-toolbar .search-input');
-    const categoryFilter = document.querySelector('.tlm-toolbar .category-filter');
-    const viewButtons = document.querySelectorAll('.tlm-toolbar .view-btn');
+  bindAppleToolbarEvents() {
+    const searchInput = document.querySelector('.apple-toolbar .apple-input-search');
+    const categoryFilter = document.querySelector('.apple-toolbar .apple-category-filter');
+    const viewButtons = document.querySelectorAll('.apple-toolbar .apple-view-btn');
 
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
@@ -1144,12 +1204,12 @@ class TagLibraryManager {
   }
 
   /**
-   * 绑定列表操作事件
+   * 绑定苹果风格列表操作事件
    */
-  bindListEvents() {
-    const selectAllBtn = document.querySelector('.list-actions button[data-action="select-all"]');
-    const clearSelectionBtn = document.querySelector('.list-actions button[data-action="clear-selection"]');
-    const deleteSelectedBtn = document.querySelector('.list-actions button[data-action="delete-selected"]');
+  bindAppleListEvents() {
+    const selectAllBtn = document.querySelector('.apple-list-actions button[data-action="select-all"]');
+    const clearSelectionBtn = document.querySelector('.apple-list-actions button[data-action="clear-selection"]');
+    const deleteSelectedBtn = document.querySelector('.apple-list-actions button[data-action="delete-selected"]');
 
     if (selectAllBtn) {
       selectAllBtn.addEventListener('click', (e) => {
@@ -1174,11 +1234,11 @@ class TagLibraryManager {
   }
 
   /**
-   * 绑定标签项事件
+   * 绑定苹果风格标签项事件
    */
-  bindTagItemEvents() {
+  bindAppleTagItemEvents() {
     // 绑定复选框事件
-    const checkboxes = document.querySelectorAll('.tag-list-item input[type="checkbox"]');
+    const checkboxes = document.querySelectorAll('.apple-list-item input[type="checkbox"], .apple-grid-item input[type="checkbox"]');
     checkboxes.forEach(checkbox => {
       checkbox.addEventListener('change', (e) => {
         const tagId = checkbox.dataset.tagId;
@@ -1187,7 +1247,7 @@ class TagLibraryManager {
     });
 
     // 绑定操作按钮事件
-    const actionButtons = document.querySelectorAll('.tag-actions button[data-action]');
+    const actionButtons = document.querySelectorAll('.apple-list-item-actions button[data-action], .apple-grid-item-actions button[data-action]');
     actionButtons.forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1214,7 +1274,7 @@ class TagLibraryManager {
     });
 
     // 绑定空状态按钮
-    const emptyStateButtons = document.querySelectorAll('.tlm-empty-state button[data-action]');
+    const emptyStateButtons = document.querySelectorAll('.apple-empty-state button[data-action]');
     emptyStateButtons.forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();

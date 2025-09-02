@@ -166,6 +166,24 @@ class UIInjector { // eslint-disable-line no-unused-vars
   }
 
   /**
+   * 处理页面变化
+   */
+  static async handlePageChange(newPageType) {
+    try {
+      console.log('[UIInjector] 处理页面变化:', newPageType);
+
+      // 委托给UIController处理
+      if (window.FlomoUI?.UIController?.handlePageChange) {
+        await window.FlomoUI.UIController.handlePageChange(newPageType);
+      } else {
+        console.warn('[UIInjector] UIController.handlePageChange 不可用');
+      }
+    } catch (error) {
+      console.error('[UIInjector] 处理页面变化失败:', error);
+    }
+  }
+
+  /**
    * 注入页面特定组件
    */
   static async injectPageSpecificComponents() {

@@ -28,6 +28,9 @@ window.FlomoUI.UIController = class UIController {
       // 创建基础UI组件
       this.initializeBaseComponents();
 
+      // 初始化极简标签库
+      await this.initializeMinimalTagLibrary();
+
       // 初始化Tab视图
       this.initializeTabViews();
 
@@ -93,6 +96,24 @@ window.FlomoUI.UIController = class UIController {
     // 创建进度指示器
     if (window.FlomoUI?.ProgressIndicator) {
       this.components.progressIndicator = window.FlomoUI.ProgressIndicator.create();
+    }
+  }
+
+  /**
+   * 初始化极简标签库
+   */
+  static async initializeMinimalTagLibrary() {
+    try {
+      console.log('[UIController] 初始化极简标签库');
+      
+      if (window.minimalTagManager) {
+        await window.minimalTagManager.initialize();
+        console.log('[UIController] 极简标签库初始化完成');
+      } else {
+        console.warn('[UIController] 极简标签库管理器未找到');
+      }
+    } catch (error) {
+      console.error('[UIController] 极简标签库初始化失败:', error);
     }
   }
 
@@ -668,28 +689,17 @@ window.FlomoUI.UIController = class UIController {
   static handleManageTagLib() {
     console.log('[UIController] handleManageTagLib called');
 
-    // 检查uiInjector的原始实现
+    // 优先使用新的极简标签库
+    if (window.minimalTagManager) {
+      console.log('[UIController] 使用极简标签库');
+      window.minimalTagManager.show();
+      return;
+    }
+
+    // 如果极简标签库不可用，尝试使用原始实现
     if (window.FlomoTagLibModal?.openModal) {
       console.log('[UIController] 使用uiInjector原始实现');
       window.FlomoTagLibModal.openModal();
-      return;
-    }
-
-    // 检查是否有原始的弹窗元素
-    const overlay = document.getElementById('flomo-taglib-overlay');
-    if (overlay) {
-      console.log('[UIController] 找到原始弹窗，直接显示');
-      this.openOriginalTagLibModal();
-      return;
-    }
-
-    // 如果都没有，尝试直接触发按钮的原始事件
-    const manageBtn = document.querySelector('#flomo-manage-taglib');
-    if (manageBtn) {
-      console.log('[UIController] 直接触发按钮的原始事件');
-      // 阻止事件冒泡，直接调用原始处理逻辑
-      const event = new Event('click', { bubbles: false });
-      manageBtn.dispatchEvent(event);
       return;
     }
 
@@ -1668,6 +1678,35 @@ window.FlomoUI.UIController = class UIController {
     } catch (error) {
       console.error('执行治理队列失败:', error);
       window.FlomoUI?.ProgressIndicator?.showError('执行失败', error.message, 3000);
+    }
+  }
+
+  /**
+   * 处理页面变化
+   */
+  static async handlePageChange(newPageType) {
+    try {
+      console.log('[UIController] 处理页面变化:', newPageType);
+
+      // 重新检测关键元素
+      if (window.FlomoDOM?.PageAdapter) {
+        const keyElements = window.FlomoDOM.PageAdapter.getKeyElements();
+        console.log('[UIController] 页面变化后的关键元素:', keyElements);
+      }
+
+      // 确保UI组件仍然可见和可用
+      if (this.components.toolbarButton) {
+        // 工具栏按钮应该保持可见
+        console.log('[UIController] 工具栏按钮状态正常');
+      }
+
+      if (this.components.panel) {
+        // 面板保持当前状态
+        console.log('[UIController] 面板状态正常');
+      }
+
+    } catch (error) {
+      console.error('[UIController] 处理页面变化失败:', error);
     }
   }
 

@@ -159,35 +159,51 @@ window.FlomoUI.Styles = class Styles {
         overflow-y: auto;
       }
 
-      /* 工具栏按钮 */
+      /* 工具栏按钮 - 亮绿色主题 */
       .flomo-toolbar-button {
         position: fixed;
-        top: 50%;
-        right: 20px;
-        transform: translateY(-50%);
         width: 48px;
         height: 48px;
-        background: var(--accent);
+        background: rgba(48,207,121,.85);
         color: white;
         border: none;
         border-radius: 50%;
         cursor: pointer;
-        box-shadow: 0 2px 8px rgba(48,207,121,.30);
+        box-shadow: 0 4px 12px rgba(48,207,121,.25);
         font-size: 20px;
         display: flex;
         align-items: center;
         justify-content: center;
-        z-index: 9999;
+        z-index: 2147480000;
         transition: all 0.3s ease;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        user-select: none;
+        touch-action: none;
       }
 
-      .flomo-toolbar-button:hover {
-        background: rgba(48,207,121,.95);
-        transform: translateY(-50%) scale(1.1);
+      .flomo-toolbar-button:hover:not(.dragging) {
+        background: rgba(48,207,121,1);
+        transform: scale(1.1);
+        box-shadow: 0 6px 16px rgba(48,207,121,.35);
+      }
+
+      .flomo-toolbar-button.dragging {
+        cursor: grabbing;
+        transform: scale(1.05);
+        box-shadow: 0 8px 20px rgba(48,207,121,.4);
+        transition: none;
       }
 
       .flomo-toolbar-button.active {
-        background: #28a745;
+        background: rgba(48,207,121,1);
+        box-shadow: 0 4px 12px rgba(48,207,121,.4);
+      }
+
+      .flomo-toolbar-button:focus {
+        outline: 2px solid rgba(48,207,121,.7);
+        outline-offset: 2px;
       }
 
       /* 进度指示器 */
