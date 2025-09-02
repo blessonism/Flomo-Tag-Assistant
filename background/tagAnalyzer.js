@@ -80,7 +80,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
       const exact = new Map();
       const fuzzy = new Map();
 
-      // 1. 精确重复检测
+      // 1. 精确重复检测（包括emoji变体）
       tags.forEach(tag => {
         const normalized = this.normalizeTag(tag);
         if (!exact.has(normalized)) {
@@ -92,13 +92,19 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
       // 收集精确重复
       exact.forEach((tagList, _normalized) => {
         if (tagList.length > 1) {
+          // 🔧 检查是否包含emoji变体
+          const hasEmojiVariants = tagList.some(tag1 =>
+            tagList.some(tag2 => tag1 !== tag2 && this.areEmojiVariants(tag1, tag2))
+          );
+
           duplicateGroups.push({
             type: 'exact',
             tags: tagList,
             similarity: 1.0,
-            reason: '完全相同或仅大小写/空格差异',
+            reason: hasEmojiVariants ? 'emoji变体或格式差异' : '完全相同或仅大小写/空格差异',
             suggestedAction: 'merge',
-            primaryTag: this.selectPrimaryTag(tagList)
+            primaryTag: this.selectPrimaryTag(tagList),
+            isEmojiVariant: hasEmojiVariants
           });
         }
       });
@@ -296,15 +302,31 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   }
 
   /**
-   * 标签标准化
+   * 标签标准化（用于去重检测）
    */
   static normalizeTag(tag) {
+    // 🔧 使用新的emoji感知规范化
+    if (window.FlomoDOM?.TextCleaner?.normalizeTagForDeduplication) {
+      return window.FlomoDOM.TextCleaner.normalizeTagForDeduplication(tag);
+    }
+
+    // 回退到原有逻辑
     return tag
       .toLowerCase()
       .trim()
       .replace(/\s+/g, ' ')
       // 保留中文、英文、数字、空格以及层级/命名分隔符：/ - _
       .replace(/[^\w\u4e00-\u9fff\s\/\-]/g, '');
+  }
+
+  /**
+   * 🔧 检查标签是否为emoji变体
+   */
+  static areEmojiVariants(tag1, tag2) {
+    if (window.FlomoDOM?.TextCleaner?.areEmojiVariants) {
+      return window.FlomoDOM.TextCleaner.areEmojiVariants(tag1, tag2);
+    }
+    return false;
   }
 
   /**
@@ -573,17 +595,36 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   }
 
   /**
-   * 选择主标签
+   * 选择主标签（emoji感知版）
    */
   static selectPrimaryTag(tags) {
     if (tags.length === 0) return null;
     if (tags.length === 1) return tags[0];
 
-    // 选择策略：
-    // 1. 最短的标签（通常更通用）
-    // 2. 最常见的格式
-    // 3. 字母顺序
+    // 🔧 优化选择策略：
+    // 1. 优先选择不带emoji的版本（更通用）
+    // 2. 最短的标签（通常更通用）
+    // 3. 最常见的格式
+    // 4. 字母顺序
 
+    // 检查是否有emoji变体
+    const withoutEmoji = tags.filter(tag => !/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u.test(tag));
+    const withEmoji = tags.filter(tag => /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u.test(tag));
+
+    // 如果有不带emoji的版本，优先从中选择
+    if (withoutEmoji.length > 0) {
+      const sortedByLength = [...withoutEmoji].sort((a, b) => a.length - b.length);
+      const shortest = sortedByLength.filter(tag => tag.length === sortedByLength[0].length);
+
+      if (shortest.length === 1) {
+        return shortest[0];
+      }
+
+      // 如果有多个相同长度的，选择字母顺序最前的
+      return shortest.sort()[0];
+    }
+
+    // 如果都带emoji，按原有逻辑选择
     const sortedByLength = [...tags].sort((a, b) => a.length - b.length);
     const shortest = sortedByLength.filter(tag => tag.length === sortedByLength[0].length);
 

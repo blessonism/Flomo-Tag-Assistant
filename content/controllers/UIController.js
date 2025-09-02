@@ -1787,21 +1787,16 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
-   * 显示AI审计结果
+   * 显示AI审计结果 - 新的简洁格式
    * @param {Object} audit - 审计结果数据
    */
   static displayAuditResults(audit) {
     console.log('[UIController] displayAuditResults 被调用，数据:', audit);
-    
+
     // 先隐藏标签分析容器，显示AI审计专用容器
     const analysisContainer = document.querySelector('#flomo-duplicate-tags-container');
     const auditContainer = document.querySelector('#flomo-audit-results-container');
-    
-    console.log('[UIController] 容器查找结果:', {
-      analysisContainer: !!analysisContainer,
-      auditContainer: !!auditContainer
-    });
-    
+
     if (!auditContainer) {
       console.warn('AI audit results container not found');
       return;
@@ -1817,10 +1812,10 @@ window.FlomoUI.UIController = class UIController {
       return;
     }
 
-    // 构建专业的AI审计结果HTML - 适配实际数据结构
+    // 构建简洁实用的AI审计结果HTML
     let html = '<div class="flomo-audit-results">';
 
-    // 数据总览卡片 - 基于实际数据结构
+    // 概览卡片 - 恢复原来的简洁格式
     if (audit.overview) {
       html += `
         <div class="audit-overview-card" style="
@@ -1837,10 +1832,44 @@ window.FlomoUI.UIController = class UIController {
           </div>
           <div style="font-size: 16px; font-weight: 600; color: #374151; margin-bottom: 4px;">标签体系分析完成</div>
           <div style="font-size: 13px; color: #6b7280;">
-            发现 ${audit.clusters?.length || 0} 个聚类，${audit.hierarchySuggestions?.length || 0} 个层级建议
+            发现 ${audit.clusters?.length || 0} 个聚类，${audit.hierarchySuggestions?.length || 0} 个层级建议，${audit.mergeSuggestions?.length || 0} 个合并建议
           </div>
         </div>
       `;
+
+      // 添加详细的主题和说明信息
+      const themes = audit.overview.themes || [];
+      const notes = audit.overview.notes || [];
+
+      if (themes.length > 0 || notes.length > 0) {
+        html += `
+          <div class="audit-details" style="
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 0 0 20px 0;
+          ">
+            <h3 style="margin: 0 0 16px 0; color: #1f2937; font-size: 16px; font-weight: 600;">概览详情</h3>
+
+            ${themes.length > 0 ? `
+              <div style="margin-bottom: 16px;">
+                <div style="font-weight: 600; color: #374151; margin-bottom: 8px;">主题：</div>
+                <div style="color: #6b7280; line-height: 1.5;">${themes.join('、')}</div>
+              </div>
+            ` : ''}
+
+            ${notes.length > 0 ? `
+              <div>
+                <div style="font-weight: 600; color: #374151; margin-bottom: 8px;">说明：</div>
+                <div style="color: #6b7280; line-height: 1.5;">
+                  ${notes.map(note => `${note}。`).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
     }
 
     // 标签聚类展示
@@ -1941,10 +1970,464 @@ window.FlomoUI.UIController = class UIController {
       html += '</div>';
     }
 
+    // 合并建议 - 绿色主题重构版
+    if (audit.mergeSuggestions && Array.isArray(audit.mergeSuggestions) && audit.mergeSuggestions.length > 0) {
+      html += `
+        <div class="audit-merge-section" style="
+          background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+          border: 1px solid #bbf7d0;
+          border-radius: 16px;
+          padding: 24px;
+          margin-bottom: 20px;
+          position: relative;
+          overflow: hidden;
+        ">
+          <!-- 装饰性背景元素 -->
+          <div style="
+            position: absolute;
+            top: -20px;
+            right: -20px;
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            border-radius: 50%;
+            opacity: 0.06;
+          "></div>
+
+          <div style="
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+          ">
+            <div style="
+              width: 32px;
+              height: 32px;
+              background: linear-gradient(135deg, #22c55e, #16a34a);
+              border-radius: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin-right: 12px;
+              box-shadow: 0 2px 8px rgba(34, 197, 94, 0.25);
+            ">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </div>
+            <div>
+              <h4 style="margin: 0; color: #166534; font-size: 15px; font-weight: 600; letter-spacing: -0.025em;">
+                合并建议
+              </h4>
+              <p style="margin: 2px 0 0 0; color: #15803d; font-size: 12px; opacity: 0.8;">
+                ${audit.mergeSuggestions.length} 组标签可以合并优化
+              </p>
+            </div>
+          </div>
+
+          <div style="display: grid; gap: 12px;">
+      `;
+
+      audit.mergeSuggestions.forEach((merge, index) => {
+        const tags = merge.tags || [];
+        const primaryTag = merge.primaryTag || tags[0];
+
+        html += `
+          <div style="
+            background: white;
+            border: 1px solid #f3e8d0;
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            position: relative;
+          " onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+
+            <div style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              margin-bottom: 12px;
+            ">
+              <div style="
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex-wrap: wrap;
+              ">
+                ${tags.map(tag => `
+                  <span style="
+                    background: ${tag === primaryTag ? 'linear-gradient(135deg, #22c55e, #16a34a)' : '#f8fafc'};
+                    color: ${tag === primaryTag ? 'white' : '#64748b'};
+                    padding: 4px 8px;
+                    border-radius: 6px;
+                    font-size: 11px;
+                    font-weight: ${tag === primaryTag ? '600' : '500'};
+                    border: 1px solid ${tag === primaryTag ? 'transparent' : '#e2e8f0'};
+                    white-space: nowrap;
+                    ${tag === primaryTag ? 'box-shadow: 0 2px 4px rgba(34, 197, 94, 0.25);' : ''}
+                  ">#${tag}</span>
+                `).join('<span style="color: #cbd5e1; margin: 0 6px; font-weight: 500; font-size: 11px;">→</span>')}
+              </div>
+
+              <div style="
+                background: #f0fdf4;
+                color: #166534;
+                padding: 3px 6px;
+                border-radius: 4px;
+                font-size: 10px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.025em;
+                white-space: nowrap;
+              ">合并</div>
+            </div>
+
+            <div style="
+              color: #78716c;
+              font-size: 13px;
+              line-height: 1.5;
+              padding-left: 4px;
+            ">
+              ${merge.reason || '发现重复或语义相似的标签，建议合并以提升标签体系的整洁性'}
+            </div>
+          </div>
+        `;
+      });
+
+      html += `
+          </div>
+        </div>
+      `;
+    }
+
+    // 重命名建议 - 绿色主题重构版
+    if (audit.renameSuggestions && Array.isArray(audit.renameSuggestions) && audit.renameSuggestions.length > 0) {
+      html += `
+        <div class="audit-rename-section" style="
+          background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+          border: 1px solid #bbf7d0;
+          border-radius: 16px;
+          padding: 24px;
+          margin-bottom: 20px;
+          position: relative;
+          overflow: hidden;
+        ">
+          <!-- 装饰性背景元素 -->
+          <div style="
+            position: absolute;
+            top: -20px;
+            right: -20px;
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            border-radius: 50%;
+            opacity: 0.06;
+          "></div>
+
+          <div style="
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+          ">
+            <div style="
+              width: 32px;
+              height: 32px;
+              background: linear-gradient(135deg, #22c55e, #16a34a);
+              border-radius: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin-right: 12px;
+              box-shadow: 0 2px 8px rgba(34, 197, 94, 0.25);
+            ">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+              </svg>
+            </div>
+            <div>
+              <h4 style="margin: 0; color: #166534; font-size: 15px; font-weight: 600; letter-spacing: -0.025em;">
+                重命名建议
+              </h4>
+              <p style="margin: 2px 0 0 0; color: #15803d; font-size: 12px; opacity: 0.8;">
+                ${audit.renameSuggestions.length} 个标签需要规范化命名
+              </p>
+            </div>
+          </div>
+
+          <div style="display: grid; gap: 12px;">
+      `;
+
+      audit.renameSuggestions.forEach((rename, index) => {
+        html += `
+          <div style="
+            background: white;
+            border: 1px solid #bae6fd;
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            position: relative;
+          " onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+
+            <div style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              margin-bottom: 12px;
+            ">
+              <div style="
+                display: flex;
+                align-items: center;
+                gap: 12px;
+              ">
+                <div style="
+                  display: flex;
+                  align-items: center;
+                  gap: 6px;
+                  padding: 4px 8px;
+                  background: #fef2f2;
+                  border: 1px solid #fecaca;
+                  border-radius: 6px;
+                ">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    <line x1="1" y1="23" x2="23" y2="1" stroke="#dc2626" stroke-width="1.5"/>
+                  </svg>
+                  <span style="
+                    color: #dc2626;
+                    font-size: 11px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                  ">#${rename.from}</span>
+                </div>
+
+                <div style="
+                  display: flex;
+                  align-items: center;
+                  color: #22c55e;
+                  font-size: 12px;
+                ">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9,18 15,12 9,6"/>
+                  </svg>
+                </div>
+
+                <span style="
+                  background: linear-gradient(135deg, #22c55e, #16a34a);
+                  color: white;
+                  padding: 4px 8px;
+                  border-radius: 6px;
+                  font-size: 11px;
+                  font-weight: 600;
+                  white-space: nowrap;
+                  box-shadow: 0 2px 4px rgba(34, 197, 94, 0.25);
+                ">#${rename.to}</span>
+              </div>
+
+              <div style="
+                background: #ecfdf5;
+                color: #166534;
+                padding: 3px 6px;
+                border-radius: 4px;
+                font-size: 10px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.025em;
+                white-space: nowrap;
+              ">规范</div>
+            </div>
+
+            <div style="
+              color: #64748b;
+              font-size: 13px;
+              line-height: 1.5;
+              padding-left: 4px;
+            ">
+              ${rename.reason || '统一命名规范，提升标签体系的一致性和可读性'}
+            </div>
+          </div>
+        `;
+      });
+
+      html += `
+          </div>
+        </div>
+      `;
+    }
+
+    // 剪枝建议 - 绿色主题重构版
+    if (audit.pruneSuggestions && Array.isArray(audit.pruneSuggestions) && audit.pruneSuggestions.length > 0) {
+      html += `
+        <div class="audit-prune-section" style="
+          background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+          border: 1px solid #bbf7d0;
+          border-radius: 16px;
+          padding: 24px;
+          margin-bottom: 20px;
+          position: relative;
+          overflow: hidden;
+        ">
+          <!-- 装饰性背景元素 -->
+          <div style="
+            position: absolute;
+            top: -20px;
+            right: -20px;
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            border-radius: 50%;
+            opacity: 0.06;
+          "></div>
+
+          <div style="
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+          ">
+            <div style="
+              width: 32px;
+              height: 32px;
+              background: linear-gradient(135deg, #22c55e, #16a34a);
+              border-radius: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin-right: 12px;
+              box-shadow: 0 2px 8px rgba(34, 197, 94, 0.25);
+            ">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3,6 5,6 21,6"/>
+                <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"/>
+                <line x1="10" y1="11" x2="10" y2="17"/>
+                <line x1="14" y1="11" x2="14" y2="17"/>
+              </svg>
+            </div>
+            <div>
+              <h4 style="margin: 0; color: #166534; font-size: 15px; font-weight: 600; letter-spacing: -0.025em;">
+                剪枝建议
+              </h4>
+              <p style="margin: 2px 0 0 0; color: #15803d; font-size: 12px; opacity: 0.8;">
+                ${audit.pruneSuggestions.length} 个低价值标签建议清理
+              </p>
+            </div>
+          </div>
+
+          <div style="display: grid; gap: 12px;">
+      `;
+
+      audit.pruneSuggestions.forEach((prune) => {
+        html += `
+          <div style="
+            background: white;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            position: relative;
+          " onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+
+            <div style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              margin-bottom: 12px;
+            ">
+              <div style="
+                display: flex;
+                align-items: center;
+                gap: 12px;
+              ">
+                <div style="
+                  display: flex;
+                  align-items: center;
+                  gap: 6px;
+                  padding: 4px 8px;
+                  background: #fef2f2;
+                  border: 1px solid #fecaca;
+                  border-radius: 6px;
+                ">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3,6 5,6 21,6"/>
+                    <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"/>
+                  </svg>
+                  <span style="
+                    color: #dc2626;
+                    font-size: 11px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                  ">#${prune.tag}</span>
+                </div>
+
+                <div style="
+                  background: #fef3c7;
+                  color: #d97706;
+                  padding: 3px 6px;
+                  border-radius: 4px;
+                  font-size: 10px;
+                  font-weight: 600;
+                  display: flex;
+                  align-items: center;
+                  gap: 3px;
+                  white-space: nowrap;
+                ">
+                  <span style="
+                    width: 4px;
+                    height: 4px;
+                    background: #d97706;
+                    border-radius: 50%;
+                  "></span>
+                  低频
+                </div>
+              </div>
+
+              <div style="
+                background: #dcfce7;
+                color: #166534;
+                padding: 3px 6px;
+                border-radius: 4px;
+                font-size: 10px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.025em;
+                white-space: nowrap;
+              ">清理</div>
+            </div>
+
+            <div style="
+              color: #64748b;
+              font-size: 13px;
+              line-height: 1.5;
+              padding-left: 4px;
+            ">
+              ${prune.reason || '使用频率极低且无明确主题意义，删除后可简化标签体系'}
+            </div>
+          </div>
+        `;
+      });
+
+      html += `
+          </div>
+        </div>
+      `;
+    }
+
     // 数据来源标识
     const sourceText = audit.source === 'cache' ? '📋 缓存数据' : '🔄 实时分析';
     const sourceColor = audit.source === 'cache' ? '#6b7280' : '#059669';
-    
+
     html += `
       <div style="text-align: center; margin-top: 16px; font-size: 12px; color: ${sourceColor};">
         ${sourceText} · ${new Date().toLocaleTimeString()}

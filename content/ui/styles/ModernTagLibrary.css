@@ -504,6 +504,8 @@
   line-height: 1.5;
   color: var(--modern-gray-700);
   padding: var(--modern-space-3);
+  padding-top: 0;
+  padding-bottom: 0;
   border-radius: var(--modern-radius-md);
   background: var(--modern-gray-50);
   border: 1px solid transparent;

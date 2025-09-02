@@ -97,16 +97,12 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
     const contentElement = window.FlomoDOM.SelectorManager.findElement(noteElement, 'content') || noteElement;
     const content = contentElement.textContent || contentElement.innerText || '';
 
-    // 匹配 #标签 格式
-    const tagMatches = content.match(/#[\u4e00-\u9fa5\w\-_]+/g);
-    if (tagMatches) {
-      tagMatches.forEach(match => {
-        const tagText = match.replace('#', '').trim();
-        if (tagText.length > 0) {
-          tags.add(tagText);
-        }
-      });
-    }
+    // 🔧 修复标签识别逻辑 - 处理连续标签的情况
+    this.extractTagsFromText(content).forEach(tag => {
+      if (tag && tag.length > 0) {
+        tags.add(tag);
+      }
+    });
 
     // 也尝试从其他标签元素提取
     const tagElements = window.FlomoDOM.SelectorManager.findElements(noteElement, 'tag');
@@ -122,6 +118,254 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
     });
 
     return Array.from(tags);
+  }
+
+  /**
+   * 🔧 从文本中智能提取标签（emoji感知版）
+   * @param {string} text - 文本内容
+   * @returns {string[]} 标签数组
+   */
+  static extractTagsFromText(text) {
+    if (!text || typeof text !== 'string') return [];
+
+    const tags = new Set(); // 使用Set避免重复
+
+    // 🔧 修复：包含emoji的标签匹配模式
+    // 匹配 #标签 格式，支持emoji前缀
+    const emojiAwarePattern = /#([\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}])*[\u4e00-\u9fa5\w\-_]+/gu;
+    const emojiMatches = text.match(emojiAwarePattern);
+
+    if (emojiMatches) {
+      emojiMatches.forEach(match => {
+        const tagText = match.replace('#', '').trim();
+        if (tagText.length > 0) {
+          // 🔧 应用emoji感知的去重逻辑
+          const normalizedTag = this.normalizeTagForDeduplication(tagText);
+
+          // 检查是否已存在语义相同的标签
+          let shouldAdd = true;
+          for (const existingTag of tags) {
+            if (this.areTagsEquivalent(tagText, existingTag)) {
+              shouldAdd = false;
+              // 如果新标签更简洁（不带emoji），替换现有标签
+              if (this.isSimpler(tagText, existingTag)) {
+                tags.delete(existingTag);
+                tags.add(tagText);
+              }
+              break;
+            }
+          }
+
+          if (shouldAdd) {
+            tags.add(tagText);
+          }
+        }
+      });
+    }
+
+    // 2. 标准分隔标签（不包含emoji的简单情况）
+    const standardMatches = text.match(/#[\u4e00-\u9fa5\w\-_]+(?=\s|$|[^\u4e00-\u9fa5\w\-_])/g);
+    if (standardMatches) {
+      standardMatches.forEach(match => {
+        const tagText = match.replace('#', '').trim();
+        if (tagText.length > 0) {
+          // 检查是否已存在语义相同的标签
+          let shouldAdd = true;
+          for (const existingTag of tags) {
+            if (this.areTagsEquivalent(tagText, existingTag)) {
+              shouldAdd = false;
+              // 如果新标签更简洁，替换现有标签
+              if (this.isSimpler(tagText, existingTag)) {
+                tags.delete(existingTag);
+                tags.add(tagText);
+              }
+              break;
+            }
+          }
+
+          if (shouldAdd) {
+            tags.add(tagText);
+          }
+        }
+      });
+    }
+
+    // 3. 处理连续标签的特殊情况
+    const continuousTagPattern = /#([\u4e00-\u9fa5\w\-_]+(?:[👥💬📃✨🙋‍♂️🧠💼📷]|[\d]+)*)+/g;
+    const continuousMatches = text.match(continuousTagPattern);
+
+    if (continuousMatches) {
+      continuousMatches.forEach(match => {
+        const fullText = match.replace('#', '');
+
+        // 使用多种分隔符来分割连续标签
+        const separatedTags = this.splitContinuousTags(fullText);
+        separatedTags.forEach(tag => {
+          if (tag && tag.length > 0) {
+            // 检查是否已存在语义相同的标签
+            let shouldAdd = true;
+            for (const existingTag of tags) {
+              if (this.areTagsEquivalent(tag, existingTag)) {
+                shouldAdd = false;
+                if (this.isSimpler(tag, existingTag)) {
+                  tags.delete(existingTag);
+                  tags.add(tag);
+                }
+                break;
+              }
+            }
+
+            if (shouldAdd) {
+              tags.add(tag);
+            }
+          }
+        });
+      });
+    }
+
+    return Array.from(tags);
+  }
+
+  /**
+   * 🔧 检查两个标签是否等价（emoji变体）
+   */
+  static areTagsEquivalent(tag1, tag2) {
+    if (tag1 === tag2) return true;
+
+    // 使用TextCleaner的emoji变体检测
+    if (window.FlomoDOM?.TextCleaner?.areEmojiVariants) {
+      return window.FlomoDOM.TextCleaner.areEmojiVariants(tag1, tag2);
+    }
+
+    // 回退逻辑：移除emoji后比较
+    const clean1 = tag1.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu, '').trim();
+    const clean2 = tag2.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu, '').trim();
+
+    return clean1.toLowerCase() === clean2.toLowerCase();
+  }
+
+  /**
+   * 🔧 判断标签是否更简洁（优先选择不带emoji的版本）
+   */
+  static isSimpler(tag1, tag2) {
+    const hasEmoji1 = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u.test(tag1);
+    const hasEmoji2 = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u.test(tag2);
+
+    // 不带emoji的更简洁
+    if (!hasEmoji1 && hasEmoji2) return true;
+    if (hasEmoji1 && !hasEmoji2) return false;
+
+    // 都带或都不带emoji，选择更短的
+    return tag1.length < tag2.length;
+  }
+
+  /**
+   * 🔧 标签规范化（用于去重）
+   */
+  static normalizeTagForDeduplication(tagText) {
+    if (window.FlomoDOM?.TextCleaner?.normalizeTagForDeduplication) {
+      return window.FlomoDOM.TextCleaner.normalizeTagForDeduplication(tagText);
+    }
+
+    // 回退逻辑
+    return tagText.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu, '').toLowerCase().trim();
+  }
+
+  /**
+   * 🔧 分割连续标签（增强版）
+   * @param {string} text - 连续标签文本
+   * @returns {string[]} 分割后的标签数组
+   */
+  static splitContinuousTags(text) {
+    if (!text) return [];
+
+    console.log('[TagExtractor] 分割连续标签:', text);
+
+    let currentText = text;
+
+    // 第一步：按emoji分割（flomo常用的分隔符）
+    currentText = currentText.replace(/([👥💬📃✨🙋‍♂️🧠💼📷🔥⭐️❤️💡🎯📝💭🌟])/g, '|$1|');
+
+    // 第二步：按数字分割（数字通常是分隔符）
+    currentText = currentText.replace(/(\d+)/g, '|$1|');
+
+    // 第三步：按中英文切换分割
+    currentText = currentText.replace(/([\u4e00-\u9fa5]+)([a-zA-Z]+)/g, '$1|$2');
+    currentText = currentText.replace(/([a-zA-Z]+)([\u4e00-\u9fa5]+)/g, '$1|$2');
+
+    // 第四步：按大小写切换分割（如：loveDown -> love|Down）
+    currentText = currentText.replace(/([a-z])([A-Z])/g, '$1|$2');
+
+    // 分割并清理
+    const parts = currentText.split('|').filter(part => part.trim().length > 0);
+
+    console.log('[TagExtractor] 分割后的部分:', parts);
+
+    const tags = [];
+    parts.forEach(part => {
+      const cleaned = part.trim();
+
+      // 跳过分隔符：纯数字、emoji、过短的部分
+      if (cleaned.length >= 2 &&
+          !/^\d+$/.test(cleaned) &&
+          !/^[👥💬📃✨🙋‍♂️🧠💼📷🔥⭐️❤️💡🎯📝💭🌟]+$/.test(cleaned)) {
+
+        // 进一步处理可能的复合词
+        const subTags = this.splitCompoundWords(cleaned);
+        tags.push(...subTags);
+      }
+    });
+
+    console.log('[TagExtractor] 最终标签:', tags);
+    return tags;
+  }
+
+  /**
+   * 🔧 分割复合词
+   * @param {string} word - 单词
+   * @returns {string[]} 分割后的词组
+   */
+  static splitCompoundWords(word) {
+    if (!word || word.length < 2) return [];
+
+    // 对于纯中文或纯英文，直接返回
+    if (/^[\u4e00-\u9fa5]+$/.test(word) || /^[a-zA-Z]+$/.test(word)) {
+      return [word];
+    }
+
+    // 对于中英文混合，进一步分割
+    const parts = [];
+    let currentPart = '';
+    let lastType = null; // 'chinese' | 'english'
+
+    for (let i = 0; i < word.length; i++) {
+      const char = word[i];
+      const isChinese = /[\u4e00-\u9fa5]/.test(char);
+      const isEnglish = /[a-zA-Z]/.test(char);
+
+      if (isChinese) {
+        if (lastType === 'english' && currentPart.length > 0) {
+          parts.push(currentPart);
+          currentPart = '';
+        }
+        currentPart += char;
+        lastType = 'chinese';
+      } else if (isEnglish) {
+        if (lastType === 'chinese' && currentPart.length > 0) {
+          parts.push(currentPart);
+          currentPart = '';
+        }
+        currentPart += char;
+        lastType = 'english';
+      }
+      // 忽略其他字符（数字、符号等）
+    }
+
+    if (currentPart.length > 0) {
+      parts.push(currentPart);
+    }
+
+    return parts.filter(part => part.length >= 2);
   }
 
   /**

@@ -28,7 +28,7 @@ window.FlomoUI.Toast = class Toast {
 
     const toast = this.create(message, type);
     this.position(toast);
-    
+
     document.body.appendChild(toast);
     this.activeToasts.add(toast);
 
@@ -112,8 +112,10 @@ window.FlomoUI.Toast = class Toast {
             toast.classList.contains('warning') ? 'warning' :
             toast.classList.contains('error') ? 'error' : 'info') {
       case 'success':
-        toast.style.background = '#B8F2D0';
+        toast.style.background = 'rgba(255, 255, 255, 0.85)';
         toast.style.color = '#0b6e45';
+        toast.style.border = '1px solid rgba(48, 207, 121, 0.3)';
+        toast.style.boxShadow = '0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(48, 207, 121, 0.1)';
         break;
       case 'warning':
         toast.style.background = '#ffc107';

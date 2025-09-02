@@ -358,38 +358,66 @@ ${tags.map(tag => `- ${tag}`).join('\n')}
       ? tagStats.slice(0, topN).map(t => `- ${t.name}: ${t.count}`).join('\n')
       : '（无计数，仅基于名称分析）';
 
-    return `你是资深的信息架构师与知识管理顾问。请对以下用户标签体系进行全面审计，并用严格的 JSON 输出结果。
+    return `你是资深的信息架构师与知识管理顾问。请对以下用户标签体系进行审计分析，参考示例格式输出简洁实用的报告。
 
-标签清单（去重后，最多展示500个）：
+标签清单（去重后，最多展示${topN}个）：
 ${trimmedTags.map(t => `- ${t}`).join('\n')}
 
 热门标签及使用次数（最多 ${topN} 个）：
 ${statsLines}
 
-请输出以下结构（只输出 JSON，不要任何解释文字）：
+请按照以下格式输出JSON结果（参考示例的简洁风格）：
+
 {
   "overview": {
-    "totalTags": number,
-    "themes": string[],
-    "notes": string[]
+    "totalTags": ${trimmedTags.length},
+    "themes": ["主题1", "主题2", "主题3"],
+    "notes": ["观察说明1", "观察说明2", "观察说明3"]
   },
   "clusters": [
-    {"name": string, "theme": string, "tags": string[], "rationale": string}
+    {
+      "name": "聚类名称",
+      "theme": "主题描述",
+      "tags": ["标签1", "标签2", "标签3"],
+      "rationale": "这些标签的关联性说明"
+    }
   ],
   "mergeSuggestions": [
-    {"tags": string[], "primaryTag": string, "reason": string}
+    {
+      "tags": ["重复标签1", "重复标签2"],
+      "primaryTag": "建议保留的主标签",
+      "reason": "合并原因说明"
+    }
   ],
   "hierarchySuggestions": [
-    {"parent": string, "children": string[], "rationale": string}
+    {
+      "parent": "父标签",
+      "children": ["子标签1", "子标签2", "子标签3"],
+      "rationale": "层级关系说明"
+    }
   ],
   "renameSuggestions": [
-    {"from": string, "to": string, "reason": string}
+    {
+      "from": "原标签名",
+      "to": "建议新名称",
+      "reason": "重命名原因"
+    }
   ],
   "pruneSuggestions": [
-    {"tag": string, "reason": string}
+    {
+      "tag": "建议删除的标签",
+      "reason": "删除原因（如使用频率极低、主题不明确等）"
+    }
   ]
 }
-`;
+
+要求：
+1. 聚类要有明确的主题关联性
+2. 合并建议要识别真正的重复和相似标签
+3. 层级建议要体现清晰的父子关系
+4. 重命名建议要解决中英文混用、命名不一致等问题
+5. 剪枝建议要识别低价值、低频使用的标签
+6. 说明要简洁明了，避免冗长描述`;
   }
 
 
@@ -402,28 +430,50 @@ ${statsLines}
       if (!jsonMatch) throw new Error('响应中未找到有效的JSON');
       const data = JSON.parse(jsonMatch[0]);
 
-      // 轻度校验
+      // 简化的数据校验，保持简洁实用的格式
       const ensureArray = (v) => Array.isArray(v) ? v : [];
-      data.overview = data.overview || {};
-      data.overview.totalTags = typeof data.overview.totalTags === 'number' ? data.overview.totalTags : 0;
-      data.overview.themes = ensureArray(data.overview.themes);
-      data.overview.notes = ensureArray(data.overview.notes);
-      data.clusters = ensureArray(data.clusters);
-      data.mergeSuggestions = ensureArray(data.mergeSuggestions);
-      data.hierarchySuggestions = ensureArray(data.hierarchySuggestions);
-      data.renameSuggestions = ensureArray(data.renameSuggestions);
-      data.pruneSuggestions = ensureArray(data.pruneSuggestions);
 
-      return data;
+      // 标准化为简洁格式
+      const standardized = {
+        overview: {
+          totalTags: data.overview?.totalTags || 0,
+          themes: ensureArray(data.overview?.themes),
+          notes: ensureArray(data.overview?.notes)
+        },
+        clusters: ensureArray(data.clusters),
+        mergeSuggestions: ensureArray(data.mergeSuggestions),
+        hierarchySuggestions: ensureArray(data.hierarchySuggestions),
+        renameSuggestions: ensureArray(data.renameSuggestions),
+        pruneSuggestions: ensureArray(data.pruneSuggestions),
+
+        // 元数据
+        metadata: {
+          parsedAt: Date.now(),
+          version: '2.1',
+          format: 'simplified'
+        }
+      };
+
+      return standardized;
     } catch (e) {
       console.error('解析标签审计响应失败:', e, responseText);
       return {
-        overview: { totalTags: 0, themes: [], notes: ['解析失败'] },
+        overview: {
+          totalTags: 0,
+          themes: [],
+          notes: ['解析失败，请重试']
+        },
         clusters: [],
         mergeSuggestions: [],
         hierarchySuggestions: [],
         renameSuggestions: [],
-        pruneSuggestions: []
+        pruneSuggestions: [],
+        metadata: {
+          parsedAt: Date.now(),
+          version: '2.1',
+          format: 'simplified',
+          error: true
+        }
       };
     }
   }

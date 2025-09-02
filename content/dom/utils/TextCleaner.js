@@ -57,6 +57,53 @@ window.FlomoDOM.TextCleaner = class TextCleaner {
   }
 
   /**
+   * 🔧 提取标签的核心语义（移除emoji前缀）
+   * @param {string} tagText - 标签文本
+   * @returns {string} 核心语义文本
+   */
+  static extractTagCore(tagText) {
+    if (!tagText || typeof tagText !== 'string') {
+      return '';
+    }
+
+    // 移除emoji前缀，保留核心语义
+    return tagText
+      .trim()
+      .replace(/^#+/, '')        // 移除#号
+      // 移除开头的emoji（但保留核心内容）
+      .replace(/^[\u{1F300}-\u{1F9FF}]+/u, '')
+      .replace(/^[\u{2600}-\u{26FF}]+/u, '')
+      .replace(/^[\u{2700}-\u{27BF}]+/u, '')
+      .trim();
+  }
+
+  /**
+   * 🔧 检查两个标签是否为emoji变体（语义相同）
+   * @param {string} tag1 - 标签1
+   * @param {string} tag2 - 标签2
+   * @returns {boolean} 是否为emoji变体
+   */
+  static areEmojiVariants(tag1, tag2) {
+    if (!tag1 || !tag2) return false;
+
+    const core1 = this.extractTagCore(tag1);
+    const core2 = this.extractTagCore(tag2);
+
+    // 如果核心语义相同，则认为是emoji变体
+    return core1.length > 0 && core1 === core2;
+  }
+
+  /**
+   * 🔧 获取标签的规范化形式（用于去重）
+   * @param {string} tagText - 标签文本
+   * @returns {string} 规范化标签
+   */
+  static normalizeTagForDeduplication(tagText) {
+    const core = this.extractTagCore(tagText);
+    return core.toLowerCase().trim();
+  }
+
+  /**
    * 批量清理标签文本
    * @param {string[]} tags - 标签数组
    * @returns {string[]} 清理后的标签数组
