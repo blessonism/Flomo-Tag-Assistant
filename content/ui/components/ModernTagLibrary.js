@@ -65,20 +65,32 @@ class ModernTagLibrary {
       // 按优先级尝试不同的标签提取方法
       let flomoTags = [];
 
-      // 方法1: 使用FlomoDOM.TagExtractor (推荐)
-      if (window.FlomoDOM?.TagExtractor?.extractAllUserTags) {
-        console.log('[ModernTagLibrary] 使用FlomoDOM.TagExtractor提取标签');
-        flomoTags = window.FlomoDOM.TagExtractor.extractAllUserTags();
+      // 方法1: 使用FlomoDOM.TagExtractor带计数版本 (推荐)
+      if (window.FlomoDOM?.TagExtractor?.extractAllUserTagsWithCount) {
+        console.log('[ModernTagLibrary] 使用FlomoDOM.TagExtractor提取带计数标签');
+        const tagsWithCount = window.FlomoDOM.TagExtractor.extractAllUserTagsWithCount();
+        flomoTags = tagsWithCount.map(item => ({
+          name: item.name,
+          count: item.count || 1
+        }));
       }
-      // 方法2: 使用DOMManager (兼容性)
+      // 方法2: 使用FlomoDOM.TagExtractor普通版本
+      else if (window.FlomoDOM?.TagExtractor?.extractAllUserTags) {
+        console.log('[ModernTagLibrary] 使用FlomoDOM.TagExtractor提取标签');
+        const tagNames = window.FlomoDOM.TagExtractor.extractAllUserTags();
+        flomoTags = tagNames.map(name => ({ name, count: 1 }));
+      }
+      // 方法3: 使用DOMManager (兼容性)
       else if (window.DOMManager?.extractAllUserTags) {
         console.log('[ModernTagLibrary] 使用DOMManager提取标签');
-        flomoTags = window.DOMManager.extractAllUserTags();
+        const tagNames = window.DOMManager.extractAllUserTags();
+        flomoTags = tagNames.map(name => ({ name, count: 1 }));
       }
-      // 方法3: 直接DOM查询 (回退方案)
+      // 方法4: 直接DOM查询 (回退方案)
       else {
         console.log('[ModernTagLibrary] 使用回退方案提取标签');
-        flomoTags = this.extractTagsDirectly();
+        const tagNames = this.extractTagsDirectly();
+        flomoTags = tagNames.map(name => ({ name, count: 1 }));
       }
 
       console.log(`[ModernTagLibrary] 提取到 ${flomoTags.length} 个标签:`, flomoTags.slice(0, 5));
@@ -92,20 +104,21 @@ class ModernTagLibrary {
       let addedCount = 0;
       let updatedCount = 0;
 
-      flomoTags.forEach(tagName => {
-        const existing = this.tags.find(t => t.name === tagName);
+      flomoTags.forEach(tagData => {
+        const existing = this.tags.find(t => t.name === tagData.name);
         if (!existing) {
           this.tags.push({
             id: this.generateId(),
-            name: tagName,
+            name: tagData.name,
             description: '',
-            usage_count: 1,
+            usage_count: tagData.count,
             created_at: new Date(),
             updated_at: new Date()
           });
           addedCount++;
         } else {
-          existing.usage_count++;
+          // 使用真实的使用次数，而不是简单递增
+          existing.usage_count = tagData.count;
           existing.updated_at = new Date();
           updatedCount++;
         }
@@ -192,7 +205,35 @@ class ModernTagLibrary {
    */
   searchTags(query) {
     this.searchQuery = query.toLowerCase();
-    this.render();
+    this.updateTagGrid();
+  }
+
+  /**
+   * 只更新标签网格部分，避免重新渲染搜索框
+   */
+  updateTagGrid() {
+    const container = document.querySelector('.modern-tag-library-container');
+    if (!container) return;
+
+    const tagGridContainer = container.querySelector('.modern-tag-library');
+    if (!tagGridContainer) return;
+
+    const filteredTags = this.getFilteredTags();
+    const stats = this.getStats();
+
+    // 只更新统计信息和标签网格
+    const statsElement = tagGridContainer.querySelector('.modern-stats');
+    if (statsElement) {
+      statsElement.outerHTML = this.renderStats(stats);
+    }
+
+    const gridElement = tagGridContainer.querySelector('.modern-tag-grid, .modern-empty-state');
+    if (gridElement) {
+      gridElement.outerHTML = this.renderTagGrid(filteredTags);
+    }
+
+    // 重新绑定标签卡片的事件
+    this.bindTagCardEvents();
   }
 
   /**
@@ -291,8 +332,11 @@ class ModernTagLibrary {
     return `
       <div class="modern-header">
         <h1 class="modern-title">标签库</h1>
-        <div class="modern-header-stats">
+        <div class="modern-header-actions">
           <span class="modern-stat-badge">共 ${stats.total} 个标签</span>
+          <button class="modern-sync-btn" data-action="sync" ${this.isLoading ? 'disabled' : ''}>
+            ${this.isLoading ? '<span class="modern-spinner"></span>' : ''} 同步
+          </button>
         </div>
       </div>
     `;
@@ -480,13 +524,24 @@ class ModernTagLibrary {
       });
     }
 
-    // 绑定同步按钮事件
-    const syncBtn = container.querySelector('[data-action="sync"]');
-    if (syncBtn) {
-      syncBtn.addEventListener('click', () => {
+    // 绑定同步按钮事件（包括头部和空状态的同步按钮）
+    const syncBtns = container.querySelectorAll('[data-action="sync"]');
+    syncBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
         this.syncFromFlomo();
       });
-    }
+    });
+
+    // 绑定标签卡片事件
+    this.bindTagCardEvents();
+  }
+
+  /**
+   * 绑定标签卡片相关的事件监听器
+   */
+  bindTagCardEvents() {
+    const container = document.querySelector('.modern-tag-library-container');
+    if (!container) return;
 
     // 绑定编辑按钮事件
     const editBtns = container.querySelectorAll('.modern-edit-btn');
@@ -514,6 +569,14 @@ class ModernTagLibrary {
         this.handleEditKeydown(e, tagId);
       });
     });
+
+    // 重新绑定空状态同步按钮（如果存在）
+    const emptySyncBtn = container.querySelector('.modern-empty-state [data-action="sync"]');
+    if (emptySyncBtn) {
+      emptySyncBtn.addEventListener('click', () => {
+        this.syncFromFlomo();
+      });
+    }
   }
 }
 

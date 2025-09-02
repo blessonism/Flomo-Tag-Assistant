@@ -61,6 +61,7 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: var(--modern-space-4);
+  padding-top: 0;
   font-family: var(--modern-font-family);
   background: var(--modern-gray-50);
   min-height: 100vh;
@@ -80,13 +81,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--modern-space-8) var(--modern-space-8) var(--modern-space-6);
+  padding: var(--modern-space-5) var(--modern-space-6) var(--modern-space-4);
   border-bottom: 1px solid var(--modern-gray-200);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(249, 250, 251, 0.95));
 }
 
 .modern-title {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--modern-gray-900);
   margin: 0;
@@ -94,20 +95,48 @@
   line-height: 1.2;
 }
 
-.modern-header-stats {
+.modern-header-actions {
   display: flex;
   align-items: center;
   gap: var(--modern-space-3);
 }
 
+.modern-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--modern-space-1);
+  padding: var(--modern-space-2) var(--modern-space-3);
+  background: var(--modern-primary);
+  color: white;
+  border: none;
+  border-radius: var(--modern-radius-md);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  box-shadow: 0 2px 4px rgba(48, 207, 121, 0.2);
+}
+
+.modern-sync-btn:hover:not(:disabled) {
+  background: #30A46C;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(48, 207, 121, 0.3);
+}
+
+.modern-sync-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .modern-stat-badge {
   display: inline-flex;
   align-items: center;
-  padding: var(--modern-space-2) var(--modern-space-4);
+  padding: var(--modern-space-2) var(--modern-space-3);
   background: var(--modern-gray-100);
   color: var(--modern-gray-700);
   border-radius: var(--modern-radius-lg);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   border: 1px solid var(--modern-gray-200);
 }
@@ -129,7 +158,7 @@
 
 /* === 搜索区域 === */
 .modern-search-container {
-  padding: 0 var(--modern-space-8) var(--modern-space-6);
+  padding: var(--modern-space-6) var(--modern-space-4);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(249, 250, 251, 0.95));
 }
 
@@ -176,11 +205,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--modern-space-4);
-  padding: var(--modern-space-4) var(--modern-space-8);
+  gap: var(--modern-space-2);
+  padding: var(--modern-space-2) var(--modern-space-4);
   background: var(--modern-gray-50);
   border-bottom: 1px solid var(--modern-gray-200);
-  font-size: 14px;
+  font-size: 11px;
   color: var(--modern-gray-600);
 }
 
@@ -195,9 +224,9 @@
 /* === 标签网格 === */
 .modern-tag-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--modern-space-6);
-  padding: var(--modern-space-8);
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--modern-space-3);
+  padding: var(--modern-space-4);
 }
 
 /* === 标签卡片 === */
@@ -205,7 +234,7 @@
   background: white;
   border: 2px solid var(--modern-gray-200);
   border-radius: var(--modern-radius-lg);
-  padding: var(--modern-space-5);
+  padding: 0 var(--modern-space-4) var(--modern-space-4);
   transition: var(--modern-transition);
   cursor: pointer;
   position: relative;
@@ -229,7 +258,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--modern-space-4);
+  margin: var(--modern-space-4) 0 var(--modern-space-3);
 }
 
 .modern-tag-name {
@@ -272,8 +301,8 @@
 
 /* 卡片内容 */
 .modern-tag-content {
-  margin-bottom: var(--modern-space-4);
-  min-height: 60px;
+  margin-bottom: var(--modern-space-3);
+  min-height: 40px;
 }
 
 .modern-tag-description {
@@ -326,9 +355,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--modern-gray-500);
-  padding-top: var(--modern-space-3);
+  padding-top: var(--modern-space-2);
   border-top: 1px solid var(--modern-gray-200);
 }
 
