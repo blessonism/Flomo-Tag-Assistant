@@ -31,7 +31,7 @@ window.FlomoDOM.TextCleaner = class TextCleaner {
   }
 
   /**
-   * 清理标签文本，移除多余的数字和字符
+   * 清理标签文本，移除多余的数字和字符 - 支持层级标签
    * @param {string} tagText - 原始标签文本
    * @returns {string} 清理后的标签文本
    */
@@ -40,6 +40,27 @@ window.FlomoDOM.TextCleaner = class TextCleaner {
       return '';
     }
 
+    // 🔧 对于层级标签，需要特殊处理
+    if (tagText.includes('/')) {
+      // 分别清理每个层级，然后重新组合
+      const parts = tagText.split('/');
+      const cleanedParts = parts.map(part => {
+        return part
+          .trim()
+          .replace(/^#+/, '')        // 移除开头的#号
+          .replace(/^(👥|💬|📃|✨|🙋‍♂️|🧠|💼|📷)+\s*/, '') // 移除前置emoji
+          .replace(/\(\d+\)$/, '')   // 移除末尾的 (数字)
+          .replace(/\s+\d+$/, '')    // 移除末尾的 空格+数字
+          .replace(/^\d+\s+/, '')    // 移除开头的 数字+空格
+          .replace(/(取消置顶|编辑标签|图标|仅移除标签|删除标签|删除笔记|和笔记).*$/, '') // 移除UI操作文本
+          .replace(/\s{2,}/g, ' ')   // 将多个空格替换为单个空格
+          .trim();
+      }).filter(part => part.length > 0); // 过滤空的层级
+
+      return cleanedParts.join('/');
+    }
+
+    // 对于普通标签，使用原有的清理逻辑
     return tagText
       .trim()                    // 移除首尾空格
       .replace(/^#+/, '')        // 移除开头的#号

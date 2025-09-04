@@ -412,6 +412,20 @@ class ModernTagLibrary {
     this.isLoading = true;
     this.updateEmptyActionButton(true);
 
+    // 🔧 确保用户在标签库Tab上
+    this.ensureTagLibraryTabActive();
+
+    // 🔧 同步前自动清理标签缓存，确保获取最新数据
+    console.log('[ModernTagLibrary] 清理标签缓存以确保数据最新...');
+    try {
+      if (window.FlomoDOM?.NoteExtractor?.clearAllTagCaches) {
+        await window.FlomoDOM.NoteExtractor.clearAllTagCaches();
+        console.log('[ModernTagLibrary] 标签缓存清理完成');
+      }
+    } catch (cacheError) {
+      console.warn('[ModernTagLibrary] 缓存清理失败，继续同步:', cacheError);
+    }
+
     try {
       console.log('[ModernTagLibrary] 开始同步flomo标签...');
 
@@ -453,39 +467,42 @@ class ModernTagLibrary {
         return;
       }
 
-      // 合并新标签
-      let addedCount = 0;
-      let updatedCount = 0;
+      // 🔧 完全替换模式：保留用户描述，但完全同步标签列表
+      console.log(`[ModernTagLibrary] 当前库中标签: ${this.tags.length}个，页面提取: ${flomoTags.length}个`);
 
-      flomoTags.forEach(tagData => {
-        const existing = this.tags.find(t => t.name === tagData.name);
-        if (!existing) {
-          this.tags.push({
-            id: this.generateId(),
-            name: tagData.name,
-            description: '',
-            usage_count: tagData.count,
-            created_at: new Date(),
-            updated_at: new Date()
+      // 保存现有标签的描述信息
+      const existingDescriptions = new Map();
+      this.tags.forEach(tag => {
+        if (tag.description && tag.description.trim()) {
+          existingDescriptions.set(tag.name, {
+            description: tag.description,
+            created_at: tag.created_at
           });
-          addedCount++;
-        } else {
-          // 使用真实的使用次数，而不是简单递增
-          existing.usage_count = tagData.count;
-          existing.updated_at = new Date();
-          updatedCount++;
         }
       });
+
+      // 完全替换标签列表
+      this.tags = flomoTags.map(tagData => {
+        const existingInfo = existingDescriptions.get(tagData.name);
+        return {
+          id: this.generateId(),
+          name: tagData.name,
+          description: existingInfo?.description || '',
+          usage_count: tagData.count,
+          created_at: existingInfo?.created_at || new Date(),
+          updated_at: new Date()
+        };
+      });
+
+      const preservedDescCount = existingDescriptions.size;
+      console.log(`[ModernTagLibrary] 标签列表已完全替换，保留了 ${preservedDescCount} 个描述`);
 
       this.saveTags();
       this.render();
 
-      const message = addedCount > 0 ?
-        `同步完成！新增 ${addedCount} 个标签，更新 ${updatedCount} 个标签` :
-        `同步完成！更新了 ${updatedCount} 个已有标签`;
-
+      const message = `同步完成！标签库已更新为 ${flomoTags.length} 个最新标签`;
       this.showToast(message, 'success');
-      console.log(`[ModernTagLibrary] 同步完成，新增 ${addedCount} 个，更新 ${updatedCount} 个`);
+      console.log(`[ModernTagLibrary] 同步完成，标签库已完全更新为 ${flomoTags.length} 个标签`);
 
     } catch (error) {
       console.error('[ModernTagLibrary] 同步失败:', error);
@@ -672,8 +689,13 @@ class ModernTagLibrary {
    */
   render() {
     const container = document.querySelector('.modern-tag-library-container');
-    if (!container) return;
+    if (!container) {
+      console.warn('[ModernTagLibrary] 渲染失败：容器 .modern-tag-library-container 不存在');
+      console.log('[ModernTagLibrary] 当前页面中的容器:', document.querySelectorAll('[class*="tag-library"]'));
+      return;
+    }
 
+    console.log('[ModernTagLibrary] 开始渲染，标签数量:', this.tags.length);
     const filteredTags = this.getFilteredTags();
     const stats = this.getStats();
 
@@ -926,6 +948,42 @@ class ModernTagLibrary {
 
     // 绑定标签卡片事件
     this.bindTagCardEvents();
+  }
+
+  /**
+   * 确保标签库Tab处于激活状态
+   */
+  ensureTagLibraryTabActive() {
+    try {
+      // 查找标签库Tab
+      const libraryTab = document.querySelector('.flomo-tab[data-tab="library"]');
+      if (libraryTab && !libraryTab.classList.contains('active')) {
+        console.log('[ModernTagLibrary] 切换到标签库Tab');
+
+        // 移除其他Tab的active状态
+        document.querySelectorAll('.flomo-tab.active').forEach(tab => {
+          tab.classList.remove('active');
+        });
+
+        // 激活标签库Tab
+        libraryTab.classList.add('active');
+
+        // 隐藏其他Tab内容
+        document.querySelectorAll('.flomo-tab-content').forEach(content => {
+          content.style.display = 'none';
+        });
+
+        // 显示标签库Tab内容
+        const libraryContent = document.querySelector('#flomo-tab-library');
+        if (libraryContent) {
+          libraryContent.style.display = 'block';
+        }
+
+        console.log('[ModernTagLibrary] 标签库Tab已激活');
+      }
+    } catch (error) {
+      console.warn('[ModernTagLibrary] 切换Tab失败:', error);
+    }
   }
 
   /**

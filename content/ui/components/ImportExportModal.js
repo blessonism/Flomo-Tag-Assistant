@@ -510,6 +510,17 @@ class ImportExportModal {
    */
   async syncFromFlomo() {
     try {
+      // 🔧 同步前自动清理标签缓存，确保获取最新数据
+      console.log('[ImportExportModal] 清理标签缓存以确保数据最新...');
+      try {
+        if (window.FlomoDOM?.NoteExtractor?.clearAllTagCaches) {
+          await window.FlomoDOM.NoteExtractor.clearAllTagCaches();
+          console.log('[ImportExportModal] 标签缓存清理完成');
+        }
+      } catch (cacheError) {
+        console.warn('[ImportExportModal] 缓存清理失败，继续同步:', cacheError);
+      }
+
       const flomoTags = window.DOMManager?.extractAllUserTags() || [];
       if (flomoTags.length === 0) {
         window.FlomoUI?.Toast?.warning('当前页面未找到标签');

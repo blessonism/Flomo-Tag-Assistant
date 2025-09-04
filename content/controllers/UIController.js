@@ -1462,6 +1462,37 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
+   * 开发者工具：清理所有标签缓存
+   */
+  static async clearAllTagCaches() {
+    try {
+      console.log('[UIController] 开始清理所有标签缓存...');
+
+      // 调用NoteExtractor的清理方法
+      if (window.FlomoDOM?.NoteExtractor?.clearAllTagCaches) {
+        await window.FlomoDOM.NoteExtractor.clearAllTagCaches();
+      }
+
+      // 显示成功提示
+      if (window.FlomoUI?.Toast?.success) {
+        window.FlomoUI.Toast.success('所有标签缓存已清理，请刷新页面查看效果');
+      }
+
+      console.log('[UIController] 标签缓存清理完成');
+      return true;
+
+    } catch (error) {
+      console.error('[UIController] 清理标签缓存失败:', error);
+
+      if (window.FlomoUI?.Toast?.error) {
+        window.FlomoUI.Toast.error('清理缓存失败: ' + error.message);
+      }
+
+      return false;
+    }
+  }
+
+  /**
    * 记录用户偏好用于学习
    * @param {Array} tags - 用户选择的标签
    * @param {Array} notes - 对应的笔记

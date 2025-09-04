@@ -1037,6 +1037,17 @@ class TagLibraryManager {
       console.log('[TagLibraryManager] 开始同步flomo标签');
       this.showToast('正在从flomo同步标签...', 'info');
 
+      // 🔧 同步前自动清理标签缓存，确保获取最新数据
+      console.log('[TagLibraryManager] 清理标签缓存以确保数据最新...');
+      try {
+        if (window.FlomoDOM?.NoteExtractor?.clearAllTagCaches) {
+          await window.FlomoDOM.NoteExtractor.clearAllTagCaches();
+          console.log('[TagLibraryManager] 标签缓存清理完成');
+        }
+      } catch (cacheError) {
+        console.warn('[TagLibraryManager] 缓存清理失败，继续同步:', cacheError);
+      }
+
       // 检查DOM管理器依赖
       if (!window.DOMManager?.extractAllUserTags) {
         console.error('[TagLibraryManager] DOMManager.extractAllUserTags不可用');

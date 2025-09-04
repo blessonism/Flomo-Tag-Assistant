@@ -266,3 +266,30 @@ if (document.readyState === 'loading') {
   console.log('DOM已加载，立即开始扩展初始化...');
   ExtensionInitializer.initialize();
 }
+
+// 全局暴露调试接口
+window.FlomoDebug = {
+  getSelectedNotes: () => window.FlomoUI?.SelectionController?.getSelectedNotes() || [],
+  clearSelection: () => window.FlomoUI?.SelectionController?.clearSelection(),
+  showPanel: () => window.FlomoUI?.ToolbarButton?.showPanel(),
+  hidePanel: () => window.FlomoUI?.ToolbarButton?.hidePanel(),
+  getAllNotes: () => window.FlomoDOM?.NotesCollector?.getAllNotes() || [],
+  extractNote: (element) => window.FlomoDOM?.NoteExtractor?.extract(element),
+  getPageType: () => window.FlomoDOM?.PageDetector?.getCurrentPageType(),
+  reloadComponents: () => window.location.reload(),
+  // 🔧 新增：清理标签缓存
+  clearTagCaches: async () => {
+    console.log('🧹 开始清理所有标签缓存...');
+    try {
+      const result = await window.FlomoUI?.UIController?.clearAllTagCaches();
+      if (result) {
+        console.log('✅ 标签缓存清理成功！请刷新页面查看效果。');
+        console.log('💡 提示：在控制台运行 location.reload() 刷新页面');
+      }
+      return result;
+    } catch (error) {
+      console.error('❌ 标签缓存清理失败:', error);
+      return false;
+    }
+  }
+};

@@ -163,8 +163,8 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
       });
     }
 
-    // 2. 标准分隔标签（不包含emoji的简单情况）
-    const standardMatches = text.match(/#[\u4e00-\u9fa5\w\-_]+(?=\s|$|[^\u4e00-\u9fa5\w\-_])/g);
+    // 2. 标准分隔标签（支持层级标签的斜杠分隔符）
+    const standardMatches = text.match(/#[\u4e00-\u9fa5\w\-_\/]+(?=\s|$|[^\u4e00-\u9fa5\w\-_\/])/g);
     if (standardMatches) {
       standardMatches.forEach(match => {
         const tagText = match.replace('#', '').trim();
@@ -190,8 +190,8 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
       });
     }
 
-    // 3. 处理连续标签的特殊情况
-    const continuousTagPattern = /#([\u4e00-\u9fa5\w\-_]+(?:[👥💬📃✨🙋‍♂️🧠💼📷]|[\d]+)*)+/g;
+    // 3. 处理连续标签的特殊情况（支持层级标签）
+    const continuousTagPattern = /#([\u4e00-\u9fa5\w\-_\/]+(?:[👥💬📃✨🙋‍♂️🧠💼📷]|[\d]+)*)+/g;
     const continuousMatches = text.match(continuousTagPattern);
 
     if (continuousMatches) {
@@ -227,10 +227,20 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
   }
 
   /**
-   * 🔧 检查两个标签是否等价（emoji变体）
+   * 🔧 检查两个标签是否等价（emoji变体和层级标签）
    */
   static areTagsEquivalent(tag1, tag2) {
     if (tag1 === tag2) return true;
+
+    // 🔧 层级标签特殊处理
+    const isHierarchical1 = tag1.includes('/');
+    const isHierarchical2 = tag2.includes('/');
+
+    if (isHierarchical1 !== isHierarchical2) {
+      // 层级标签和非层级标签不等价
+      // 例如：'句子' 和 '句子/安慰' 是不同的标签
+      return false;
+    }
 
     // 使用TextCleaner的emoji变体检测
     if (window.FlomoDOM?.TextCleaner?.areEmojiVariants) {
@@ -300,6 +310,26 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
 
     let currentText = text;
 
+    // 🔧 首先检查是否为层级标签（包含斜杠）
+    if (currentText.includes('/')) {
+      // 这是一个层级标签，不应该被拆分
+      // 只需要清理和验证，保持完整的层级路径
+      const cleanedTag = currentText.trim();
+      if (cleanedTag.length > 0) {
+        // 只在首次处理时输出日志
+        if (!this._loggedTags.has(text)) {
+          console.log('[TagExtractor] 检测到层级标签，保持完整:', cleanedTag);
+        }
+
+        // 缓存结果
+        const result = [cleanedTag];
+        this._tagSplitCache.set(text, result);
+        return result;
+      }
+      return [];
+    }
+
+    // 对于非层级标签，继续原有的分割逻辑
     // 第一步：按emoji分割（flomo常用的分隔符）
     currentText = currentText.replace(/([👥💬📃✨🙋‍♂️🧠💼📷🔥⭐️❤️💡🎯📝💭🌟])/g, '|$1|');
 
@@ -364,6 +394,59 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
       this._loggedTags.clear();
     }
     console.log('[TagExtractor] 缓存已清理');
+  }
+
+  /**
+   * 强制清理所有标签相关缓存
+   */
+  static async clearAllTagCaches() {
+    console.log('[NoteExtractor] 开始清理所有标签缓存...');
+
+    try {
+      // 1. 清理内存缓存
+      this.clearTagSplitCache();
+
+      // 2. 清理TagExtractor的缓存（如果有）
+      if (window.FlomoDOM?.TagExtractor?.clearCache) {
+        window.FlomoDOM.TagExtractor.clearCache();
+      }
+
+      // 3. 清理Chrome扩展存储中的标签缓存
+      if (typeof chrome !== 'undefined' && chrome.runtime) {
+        try {
+          await chrome.runtime.sendMessage({
+            type: 'CLEAR_TAG_CACHE'
+          });
+          console.log('[NoteExtractor] Chrome扩展标签缓存清理请求已发送');
+        } catch (error) {
+          console.warn('[NoteExtractor] Chrome扩展缓存清理失败:', error);
+        }
+      }
+
+      // 4. 清理localStorage中的标签相关缓存
+      const tagCacheKeys = [
+        'flomo_minimal_tags',
+        'modern_tag_library',
+        'flomo_tag_library_local',
+        'flomo-batch-history'
+      ];
+
+      tagCacheKeys.forEach(key => {
+        try {
+          localStorage.removeItem(key);
+          console.log(`[NoteExtractor] 已清理localStorage: ${key}`);
+        } catch (error) {
+          console.warn(`[NoteExtractor] 清理localStorage失败: ${key}`, error);
+        }
+      });
+
+      console.log('[NoteExtractor] 所有标签缓存清理完成');
+      return true;
+
+    } catch (error) {
+      console.error('[NoteExtractor] 清理标签缓存失败:', error);
+      return false;
+    }
   }
 
   /**

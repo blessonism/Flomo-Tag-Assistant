@@ -140,20 +140,28 @@ window.FlomoDOM.TagExtractor = class TagExtractor {
   }
 
   /**
-   * 从标签元素中提取标签名称
+   * 从标签元素中提取标签名称 - 支持层级标签
    * @param {Element} element - 标签元素
    * @returns {string} 标签名称
    */
   static extractTagNameFromElement(element) {
     if (!element) return '';
 
-    // 优先从属性获取
+    // 🔧 优先从tag属性获取（这是Flomo层级标签的真实标识符）
     let name = element.getAttribute('tag');
-    
-    // 如果没有属性，从内容获取
-    if (!name) {
-      const span = element.querySelector('.tag-label span');
-      name = span ? (span.textContent || span.innerText || '') : '';
+
+    if (name) {
+      // 如果获取到tag属性，这就是完整的标签路径（可能包含层级）
+      // 例如：tag="句子/安慰" 应该保持为 "句子/安慰"
+      const cleanedName = window.FlomoDOM.TextCleaner.cleanTagText(name);
+      console.log('[TagExtractor] 从tag属性提取标签:', name, '→', cleanedName);
+      return cleanedName;
+    }
+
+    // 如果没有tag属性，从内容获取（通常是显示名称）
+    const span = element.querySelector('.tag-label span');
+    if (span) {
+      name = span.textContent || span.innerText || '';
     }
 
     // 如果还是没有，直接从元素文本获取
@@ -161,7 +169,9 @@ window.FlomoDOM.TagExtractor = class TagExtractor {
       name = element.textContent || element.innerText || '';
     }
 
-    return window.FlomoDOM.TextCleaner.cleanTagText(name);
+    const cleanedName = window.FlomoDOM.TextCleaner.cleanTagText(name);
+    console.log('[TagExtractor] 从文本内容提取标签:', name, '→', cleanedName);
+    return cleanedName;
   }
 
   /**
@@ -181,18 +191,44 @@ window.FlomoDOM.TagExtractor = class TagExtractor {
   }
 
   /**
-   * 验证标签名称是否有效
+   * 验证标签名称是否有效 - 支持层级标签
    * @param {string} tagName - 标签名称
    * @returns {boolean} 是否有效
    */
   static isValidTagName(tagName) {
     if (!tagName || typeof tagName !== 'string') return false;
-    
+
     const cleaned = tagName.trim();
-    return cleaned.length > 0 && 
-           cleaned.length < 100 && 
-           cleaned !== '全部标签' && 
-           !window.FlomoDOM.TextCleaner.isUIElement(cleaned);
+
+    // 基础验证
+    if (cleaned.length === 0 || cleaned.length > 200 || cleaned === '全部标签') {
+      return false;
+    }
+
+    // 检查是否为UI元素
+    if (window.FlomoDOM.TextCleaner.isUIElement(cleaned)) {
+      return false;
+    }
+
+    // 🔧 层级标签特殊验证
+    if (cleaned.includes('/')) {
+      // 验证层级标签格式：父标签/子标签 或 父标签/子标签/孙标签
+      const parts = cleaned.split('/');
+
+      // 每个层级都不能为空
+      if (parts.some(part => part.trim().length === 0)) {
+        return false;
+      }
+
+      // 层级不能太深（最多3级）
+      if (parts.length > 3) {
+        return false;
+      }
+
+      console.log('[TagExtractor] 验证层级标签:', cleaned, '层级数:', parts.length);
+    }
+
+    return true;
   }
 
   /**
