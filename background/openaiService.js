@@ -186,42 +186,128 @@ class OpenAIService {
   }
 
   /**
-   * 获取标签推荐
+   * 获取标签推荐 - 增强健壮性版本
    */
   static async getTagRecommendations(noteContent, existingTags, options = {}) {
-    try {
-      const config = await StorageManager.getConfig();
-      const apiKey = await StorageManager.getApiKey();
+    const startTime = Date.now();
+    let lastError = null;
 
-      if (!apiKey) {
+    try {
+      // 1. 验证输入参数
+      if (!noteContent || typeof noteContent !== 'string' || noteContent.trim().length === 0) {
+        throw new Error('笔记内容不能为空');
+      }
+
+      if (!Array.isArray(existingTags)) {
+        console.warn('[OpenAI] existingTags不是数组，使用空数组');
+        existingTags = [];
+      }
+
+      // 2. 获取配置和API密钥，增加重试机制
+      let config, apiKey;
+      for (let i = 0; i < 3; i++) {
+        try {
+          config = await StorageManager.getConfig();
+          apiKey = await StorageManager.getApiKey();
+          break;
+        } catch (configError) {
+          lastError = configError;
+          if (i === 2) throw new Error(`配置获取失败: ${configError.message}`);
+          await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+        }
+      }
+
+      if (!apiKey || apiKey.trim().length === 0) {
         throw new Error('请先配置OpenAI API密钥');
       }
 
-      // 构建提示词
+      // 3. 确保服务初始化，增强状态检查
+      await this.ensureInitializedRobust();
+
+      // 4. 构建提示词
       const prompt = this.buildTagRecommendationPrompt(noteContent, existingTags, options);
+      console.log('[OpenAI] 构建提示词完成，长度:', prompt.length);
 
-      // 调用OpenAI API
-      await this.ensureInitialized();
-      const response = await this.rateLimiter.throttledRequest(async () => {
-        return await this.callChatCompletion(prompt, {
-          model: config.model || this.DEFAULT_CONFIG.model,
-          maxTokens: 500,
-          temperature: 0.3
+      // 5. 调用OpenAI API，增加超时和重试
+      let response;
+      const maxRetries = 2;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          console.log(`[OpenAI] API调用尝试 ${attempt + 1}/${maxRetries + 1}`);
+
+          response = await Promise.race([
+            this.rateLimiter.throttledRequest(async () => {
+              return await this.callChatCompletion(prompt, {
+                model: config.model || this.DEFAULT_CONFIG.model,
+                maxTokens: 500,
+                temperature: 0.3
+              });
+            }),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('API调用超时')), 30000)
+            )
+          ]);
+
+          console.log('[OpenAI] API调用成功');
+          break;
+
+        } catch (apiError) {
+          lastError = apiError;
+          console.warn(`[OpenAI] API调用失败 (尝试 ${attempt + 1}):`, apiError.message);
+
+          if (attempt === maxRetries) {
+            throw new Error(`API调用失败: ${apiError.message}`);
+          }
+
+          // 指数退避重试
+          await new Promise(resolve => setTimeout(resolve, 2000 * Math.pow(2, attempt)));
+        }
+      }
+
+      // 6. 解析响应，增强容错性
+      let recommendations;
+      try {
+        recommendations = this.parseTagRecommendationsRobust(response, existingTags);
+        console.log('[OpenAI] 响应解析成功，推荐数量:',
+          (recommendations.inLibrary?.length || 0) + (recommendations.outOfLibrary?.length || 0));
+      } catch (parseError) {
+        console.error('[OpenAI] 响应解析失败:', parseError);
+        // 使用增强的降级方案
+        recommendations = this.generateFallbackRecommendations(noteContent, existingTags, options);
+      }
+
+      // 7. 记录使用统计
+      try {
+        await StorageManager.recordUsage('tag_recommendations', {
+          noteLength: noteContent.length,
+          existingTagsCount: existingTags.length,
+          recommendationsCount: (recommendations.inLibrary?.length || 0) + (recommendations.outOfLibrary?.length || 0),
+          duration: Date.now() - startTime,
+          success: true
         });
-      });
-
-      // 解析响应
-      const recommendations = this.parseTagRecommendations(response, existingTags);
-
-      // 记录使用统计
-      await StorageManager.recordUsage('tag_recommendations', {
-        noteLength: noteContent.length,
-        existingTagsCount: existingTags.length,
-        recommendationsCount: recommendations.length
-      });
+      } catch (statsError) {
+        console.warn('[OpenAI] 统计记录失败:', statsError);
+      }
 
       return recommendations;
+
     } catch (error) {
+      console.error('[OpenAI] getTagRecommendations 最终失败:', error);
+
+      // 记录失败统计
+      try {
+        await StorageManager.recordUsage('tag_recommendations', {
+          noteLength: noteContent?.length || 0,
+          existingTagsCount: existingTags?.length || 0,
+          duration: Date.now() - startTime,
+          success: false,
+          error: error.message
+        });
+      } catch (statsError) {
+        console.warn('[OpenAI] 失败统计记录失败:', statsError);
+      }
+
+      // 抛出更详细的错误信息
       throw new Error(`获取标签推荐失败: ${error.message}`);
     }
   }
@@ -498,6 +584,49 @@ ${statsLines}
   }
 
 
+  /**
+   * 增强的服务初始化方法
+   */
+  static async ensureInitializedRobust() {
+    const maxAttempts = 3;
+    let lastError = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        console.log(`[OpenAI] 初始化尝试 ${attempt + 1}/${maxAttempts}`);
+
+        // 检查当前状态
+        const status = await this.getStatus();
+        if (status.ready) {
+          console.log('[OpenAI] 服务已就绪');
+          return;
+        }
+
+        // 尝试初始化
+        await this.initialize();
+
+        // 验证初始化结果
+        const newStatus = await this.getStatus();
+        if (newStatus.ready) {
+          console.log('[OpenAI] 初始化成功');
+          return;
+        } else {
+          throw new Error('初始化后状态仍未就绪');
+        }
+
+      } catch (error) {
+        lastError = error;
+        console.warn(`[OpenAI] 初始化失败 (尝试 ${attempt + 1}):`, error.message);
+
+        if (attempt < maxAttempts - 1) {
+          await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        }
+      }
+    }
+
+    throw new Error(`服务初始化失败: ${lastError?.message || '未知错误'}`);
+  }
+
   static async callChatCompletion(prompt, options = {}) {
     const config = await StorageManager.getConfig();
     const apiKey = await StorageManager.getApiKey();
@@ -583,6 +712,190 @@ ${statsLines}
       }
       throw new Error(`网络请求失败: ${error.message}`);
     }
+  }
+
+  /**
+   * 增强的标签推荐响应解析
+   */
+  static parseTagRecommendationsRobust(responseText, existingTags = []) {
+    try {
+      // 1. 基础验证
+      if (!responseText || typeof responseText !== 'string') {
+        throw new Error('响应内容为空或格式错误');
+      }
+
+      // 2. 清理响应文本，支持多种格式
+      let cleanText = responseText.trim();
+
+      // 移除可能的markdown代码块标记
+      cleanText = cleanText.replace(/```json\s*|\s*```/g, '');
+      cleanText = cleanText.replace(/```\s*|\s*```/g, '');
+
+      // 尝试提取JSON部分
+      const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        cleanText = jsonMatch[0];
+      }
+
+      console.log('[OpenAI] 清理后的响应文本长度:', cleanText.length);
+
+      // 3. 解析JSON
+      let data;
+      try {
+        data = JSON.parse(cleanText);
+      } catch (jsonError) {
+        console.warn('[OpenAI] JSON解析失败，尝试修复:', jsonError.message);
+        // 尝试修复常见的JSON格式问题
+        const fixedText = this.fixCommonJsonIssues(cleanText);
+        data = JSON.parse(fixedText);
+      }
+
+      // 4. 标准化推荐项
+      const stdItem = (item) => {
+        if (!item || typeof item !== 'object') return null;
+
+        const tag = (item.tag || item.name || item.label || '').toString().trim();
+        if (!tag) return null;
+
+        return {
+          tag,
+          confidence: Math.max(0, Math.min(1, parseFloat(item.confidence || item.score || item.weight || 0.5))),
+          reason: (item.reason || item.description || item.explanation || '').toString().trim()
+        };
+      };
+
+      // 5. 处理不同的响应格式
+      let inLibrary = [];
+      let outOfLibrary = [];
+      const existingTagsSet = new Set((existingTags || []).map(tag => tag.toString().trim()));
+
+      if (data.inLibrary && data.outOfLibrary) {
+        // 格式A：已分类的推荐
+        inLibrary = (data.inLibrary || []).map(stdItem).filter(Boolean);
+        outOfLibrary = (data.outOfLibrary || []).map(stdItem).filter(Boolean);
+      } else if (data.recommendations && Array.isArray(data.recommendations)) {
+        // 格式B：未分类的推荐列表
+        const allItems = data.recommendations.map(stdItem).filter(Boolean);
+        allItems.forEach(item => {
+          if (existingTagsSet.has(item.tag)) {
+            inLibrary.push(item);
+          } else {
+            outOfLibrary.push(item);
+          }
+        });
+      } else if (Array.isArray(data)) {
+        // 格式C：直接的数组格式
+        const allItems = data.map(stdItem).filter(Boolean);
+        allItems.forEach(item => {
+          if (existingTagsSet.has(item.tag)) {
+            inLibrary.push(item);
+          } else {
+            outOfLibrary.push(item);
+          }
+        });
+      } else {
+        throw new Error('无法识别的响应格式');
+      }
+
+      // 6. 排序和限制数量
+      inLibrary = inLibrary.sort((a, b) => b.confidence - a.confidence).slice(0, 5);
+      outOfLibrary = outOfLibrary.sort((a, b) => b.confidence - a.confidence).slice(0, 5);
+
+      console.log(`[OpenAI] 解析成功: 库内${inLibrary.length}个, 库外${outOfLibrary.length}个`);
+
+      return { inLibrary, outOfLibrary };
+
+    } catch (error) {
+      console.error('[OpenAI] 增强解析失败:', error, '原始响应:', responseText?.substring(0, 200));
+      throw new Error(`响应解析失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 修复常见的JSON格式问题
+   */
+  static fixCommonJsonIssues(text) {
+    let fixed = text;
+
+    // 修复尾随逗号
+    fixed = fixed.replace(/,(\s*[}\]])/g, '$1');
+
+    // 修复单引号
+    fixed = fixed.replace(/'/g, '"');
+
+    // 修复未引用的键名
+    fixed = fixed.replace(/([{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":');
+
+    return fixed;
+  }
+
+  /**
+   * 生成降级推荐方案
+   */
+  static generateFallbackRecommendations(noteContent, existingTags = [], options = {}) {
+    console.log('[OpenAI] 使用降级推荐方案');
+
+    try {
+      // 从笔记内容中提取关键词
+      const keywords = this.extractKeywordsFromContent(noteContent);
+
+      // 从现有标签中匹配相关的
+      const relevantExistingTags = existingTags
+        .filter(tag => keywords.some(keyword =>
+          tag.toLowerCase().includes(keyword.toLowerCase()) ||
+          keyword.toLowerCase().includes(tag.toLowerCase())
+        ))
+        .slice(0, 3)
+        .map(tag => ({
+          tag,
+          confidence: 0.6,
+          reason: '基于内容关键词匹配'
+        }));
+
+      // 生成通用推荐标签
+      const commonTags = ['笔记', '思考', '记录', '学习', '工作', '生活']
+        .filter(tag => !existingTags.includes(tag))
+        .slice(0, 3)
+        .map(tag => ({
+          tag,
+          confidence: 0.4,
+          reason: '通用推荐标签'
+        }));
+
+      return {
+        inLibrary: relevantExistingTags,
+        outOfLibrary: commonTags,
+        fallback: true
+      };
+
+    } catch (error) {
+      console.error('[OpenAI] 降级方案也失败了:', error);
+      return {
+        inLibrary: [],
+        outOfLibrary: [
+          { tag: '笔记', confidence: 0.5, reason: '默认推荐' },
+          { tag: '记录', confidence: 0.4, reason: '默认推荐' },
+          { tag: '思考', confidence: 0.3, reason: '默认推荐' }
+        ],
+        fallback: true
+      };
+    }
+  }
+
+  /**
+   * 从内容中提取关键词
+   */
+  static extractKeywordsFromContent(content) {
+    if (!content || typeof content !== 'string') return [];
+
+    // 简单的关键词提取逻辑
+    const words = content
+      .replace(/[^\u4e00-\u9fa5a-zA-Z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(word => word.length >= 2)
+      .slice(0, 10);
+
+    return [...new Set(words)];
   }
 
   /**

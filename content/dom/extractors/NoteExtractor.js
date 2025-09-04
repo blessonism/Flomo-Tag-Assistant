@@ -272,14 +272,31 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
   }
 
   /**
-   * 🔧 分割连续标签（增强版）
+   * 🔧 分割连续标签（增强版）- 添加缓存避免重复处理
    * @param {string} text - 连续标签文本
    * @returns {string[]} 分割后的标签数组
    */
   static splitContinuousTags(text) {
     if (!text) return [];
 
-    console.log('[TagExtractor] 分割连续标签:', text);
+    // 添加缓存避免重复处理相同的标签
+    if (!this._tagSplitCache) {
+      this._tagSplitCache = new Map();
+    }
+
+    if (this._tagSplitCache.has(text)) {
+      return this._tagSplitCache.get(text);
+    }
+
+    // 只在开发模式或首次处理时输出日志
+    if (!this._loggedTags) {
+      this._loggedTags = new Set();
+    }
+
+    if (!this._loggedTags.has(text)) {
+      console.log('[TagExtractor] 分割连续标签:', text);
+      this._loggedTags.add(text);
+    }
 
     let currentText = text;
 
@@ -299,7 +316,10 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
     // 分割并清理
     const parts = currentText.split('|').filter(part => part.trim().length > 0);
 
-    console.log('[TagExtractor] 分割后的部分:', parts);
+    // 只在首次处理时输出日志
+    if (!this._loggedTags.has(text)) {
+      console.log('[TagExtractor] 分割后的部分:', parts);
+    }
 
     const tags = [];
     parts.forEach(part => {
@@ -316,8 +336,34 @@ window.FlomoDOM.NoteExtractor = class NoteExtractor {
       }
     });
 
-    console.log('[TagExtractor] 最终标签:', tags);
+    // 只在首次处理时输出日志
+    if (!this._loggedTags.has(text)) {
+      console.log('[TagExtractor] 最终标签:', tags);
+    }
+
+    // 缓存结果
+    this._tagSplitCache.set(text, tags);
+
+    // 限制缓存大小，避免内存泄漏
+    if (this._tagSplitCache.size > 1000) {
+      const firstKey = this._tagSplitCache.keys().next().value;
+      this._tagSplitCache.delete(firstKey);
+    }
+
     return tags;
+  }
+
+  /**
+   * 清理标签分割缓存（用于内存管理）
+   */
+  static clearTagSplitCache() {
+    if (this._tagSplitCache) {
+      this._tagSplitCache.clear();
+    }
+    if (this._loggedTags) {
+      this._loggedTags.clear();
+    }
+    console.log('[TagExtractor] 缓存已清理');
   }
 
   /**

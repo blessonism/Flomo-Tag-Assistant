@@ -167,6 +167,11 @@ window.FlomoUI.UIController = class UIController {
         this.handleBatchAddTags(e.detail.tags);
       });
     }
+
+    // 监听标签插入完成事件
+    document.addEventListener('flomo:tag-insertion-complete', () => {
+      this.handleTagInsertionComplete();
+    });
   }
 
   /**
@@ -334,16 +339,14 @@ window.FlomoUI.UIController = class UIController {
    */
   static onNotesSelectionChanged(detail) {
     const { count, selectedNotes } = detail;
-    
+
     // 更新面板中的选中计数
     if (window.FlomoUI?.PanelView) {
       window.FlomoUI.PanelView.updateSelectedCount(count);
     }
 
-    // 触发选择控制器更新
-    if (window.FlomoUI?.SelectionController) {
-      window.FlomoUI.SelectionController.updateSelection(selectedNotes);
-    }
+    // 移除循环调用 - SelectionController 不需要被通知自己的变化
+    // 这里只处理UI更新，不再调用 SelectionController.updateSelection
   }
 
   /**
@@ -1095,10 +1098,18 @@ window.FlomoUI.UIController = class UIController {
       const noteElements = selectedNotes.map(note => note.element).filter(Boolean);
       const result = await window.FlomoDOM?.BatchProcessor?.batchAddTags(noteElements, tags);
 
-      window.FlomoUI?.ProgressIndicator?.showSuccess(
-        `完成：成功 ${result.success.length}，失败 ${result.failed.length}`,
-        2000
-      );
+      // 根据实际结果显示不同的反馈
+      if (result.success.length > 0) {
+        window.FlomoUI?.ProgressIndicator?.showSuccess(
+          `完成：成功 ${result.success.length}，失败 ${result.failed.length}`,
+          2000
+        );
+      } else {
+        window.FlomoUI?.ProgressIndicator?.showError(
+          `失败：所有 ${result.failed.length} 个笔记都未能添加标签`,
+          3000
+        );
+      }
 
       // 记录到历史
       if (window.FlomoUI?.PanelView) {
@@ -1121,6 +1132,11 @@ window.FlomoUI.UIController = class UIController {
       // 更新按钮状态
       if (window.FlomoUI?.PanelView) {
         window.FlomoUI.PanelView.updateBatchButtonState();
+      }
+
+      // 完成后清除选择状态（正常的交互逻辑）
+      if (window.FlomoUI?.SelectionController) {
+        window.FlomoUI.SelectionController.clearSelection();
       }
 
     } catch (error) {
@@ -1358,7 +1374,7 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
-   * 智能添加标签处理
+   * 智能添加标签处理 - 增强版本
    * @param {Array} tags - 要添加的标签
    * @param {string} source - 添加来源描述
    */
@@ -1370,19 +1386,78 @@ window.FlomoUI.UIController = class UIController {
         return;
       }
 
-      // 显示优雅的加载状态
-      window.FlomoUI?.Toast?.info(`${source}，正在添加 ${tags.join('、')}...`);
+      console.log(`[UIController] 开始智能添加标签: ${tags.join(', ')} (来源: ${source})`);
 
-      const result = await this.handleBatchAddTags(tags);
-      
-      // 成功反馈
-      window.FlomoUI?.Toast?.success(`✨ 成功添加 ${tags.length} 个标签到 ${selectedNotes.length} 条笔记`);
-      
+      // 执行批量添加（不修改原有的Toast逻辑）
+      await this.handleBatchAddTags(tags);
+
       // 学习用户偏好（为未来的推荐改进）
       this.recordUserPreference(tags, selectedNotes);
-      
+
+      // 清理推荐界面和重置状态
+      this.clearRecommendationsAndResetState();
+
     } catch (error) {
+      console.error('[UIController] 智能添加标签失败:', error);
       window.FlomoUI?.Toast?.error('添加失败: ' + error.message);
+    }
+  }
+
+  /**
+   * 清理推荐界面和重置状态
+   */
+  static clearRecommendationsAndResetState() {
+    try {
+      console.log('[UIController] 清理推荐界面和重置状态');
+
+      // 1. 清理推荐容器
+      const container = this.components.panel?.querySelector('#flomo-recommendations-container');
+      if (container) {
+        container.innerHTML = `
+          <div class="ai-empty-state">
+            <div class="ai-empty-icon">✨</div>
+            <div class="ai-empty-text">标签添加完成</div>
+            <div class="ai-empty-hint">选择笔记后点击"获取推荐"开始新的推荐</div>
+          </div>
+        `;
+        console.log('[UIController] 推荐容器已清理');
+      }
+
+      // 2. 重置选择状态（延迟执行，避免影响当前操作）
+      setTimeout(() => {
+        if (window.FlomoUI?.SelectionController) {
+          window.FlomoUI.SelectionController.clearSelection();
+          console.log('[UIController] 选择状态已清除');
+        }
+      }, 1000);
+
+      // 3. 重置推荐按钮状态
+      const recommendBtn = this.components.panel?.querySelector('[data-action="recommend:get-recommendations"]');
+      if (recommendBtn) {
+        recommendBtn.disabled = false;
+        recommendBtn.classList.remove('loading');
+        console.log('[UIController] 推荐按钮状态已重置');
+      }
+
+    } catch (error) {
+      console.warn('[UIController] 清理推荐界面失败:', error);
+    }
+  }
+
+  /**
+   * 处理标签插入完成事件
+   */
+  static handleTagInsertionComplete() {
+    console.log('[UIController] 处理标签插入完成事件');
+
+    try {
+      // 延迟清理，确保插入操作完全完成
+      setTimeout(() => {
+        this.clearRecommendationsAndResetState();
+      }, 500);
+
+    } catch (error) {
+      console.warn('[UIController] 处理标签插入完成失败:', error);
     }
   }
 

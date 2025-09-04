@@ -429,6 +429,58 @@
   color: var(--apple-gray-5);
 }
 
+/* === 笔记卡片区域划分提示 === */
+.memo, .note-card {
+  position: relative;
+}
+
+/* 悬停时显示区域划分提示 */
+.memo:hover::before,
+.note-card:hover::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(48, 207, 121, 0.05) 0%, rgba(48, 207, 121, 0.02) 80%, transparent 100%);
+  border-radius: 8px 0 0 8px;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.2s ease;
+  opacity: 0;
+}
+
+.memo:hover::after,
+.note-card:hover::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(270deg, rgba(0, 122, 255, 0.05) 0%, rgba(0, 122, 255, 0.02) 80%, transparent 100%);
+  border-radius: 0 8px 8px 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.2s ease;
+  opacity: 0;
+}
+
+/* 当用户按住Shift键时显示区域提示 */
+body.show-area-hints .memo::before,
+body.show-area-hints .note-card::before,
+body.show-area-hints .memo::after,
+body.show-area-hints .note-card::after {
+  opacity: 1;
+}
+
+/* 选中状态的笔记保持原有样式 */
+.memo.is-selected,
+.note-card.is-selected {
+  box-shadow: 0 0 0 2px rgba(48, 207, 121, 0.3), 0 0 20px rgba(48, 207, 121, 0.15);
+}
+
 .apple-empty-state-icon {
   font-size: 48px;
   margin-bottom: var(--apple-space-4);

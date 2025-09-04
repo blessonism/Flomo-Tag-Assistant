@@ -249,29 +249,29 @@ window.FlomoUI.Styles = class Styles {
         100% { background-position: -200% 0%; }
       }
 
-      /* 按钮样式 - 优化尺寸和视觉重量 */
+      /* 按钮样式 - 恢复原来的主题绿色 */
       .flomo-button {
         appearance: none;
         border: none;
         border-radius: 8px;
-        padding: 8px 12px;  /* 减小padding，使按钮更紧凑 */
-        font-weight: 500;   /* 减轻字体重量 */
+        padding: 8px 12px;
+        font-weight: 500;
         cursor: pointer;
-        font-size: 13px;    /* 减小字体大小 */
+        font-size: 13px;
         background: var(--accent);
         color: var(--accent-ink);
-        box-shadow: 0 2px 8px rgba(48,207,121,.25);  /* 减轻阴影 */
+        box-shadow: 0 2px 8px rgba(48,207,121,.25);
         transition: transform .15s, box-shadow .15s, background .2s ease;
-        line-height: 1.4;   /* 改善文字行高 */
+        line-height: 1.4;
       }
 
       .flomo-button:hover {
-        transform: translateY(-0.5px);  /* 减小悬浮位移 */
-        box-shadow: 0 4px 12px rgba(48,207,121,.3);  /* 适度的悬浮阴影 */
+        transform: translateY(-0.5px);
+        box-shadow: 0 4px 12px rgba(48,207,121,.3);
       }
       .flomo-button:active {
         transform: translateY(0);
-        box-shadow: 0 2px 6px rgba(48,207,121,.2);  /* 减轻按下阴影 */
+        box-shadow: 0 2px 6px rgba(48,207,121,.2);
       }
       .flomo-button:disabled {
         opacity: .6;  /* 稍微降低禁用透明度 */
@@ -1090,22 +1090,142 @@ window.FlomoUI.Styles = class Styles {
         display: block;
       }
 
-      /* 笔记选中状态样式 */
+      /* 笔记选中状态样式 - 光晕 + 右下角胶囊 */
+      .memo.normal.is-selected,
       .memo.is-selected,
       .memo-item.is-selected,
-      .note-item.is-selected {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-        background: rgba(48,207,121,.05);
+      .note-item.is-selected,
+      [data-slug].is-selected,
+      [data-testid="memo-item"].is-selected,
+      .card-memo.is-selected,
+      .memo-card.is-selected {
+        box-shadow: 0 0 15px rgba(48, 207, 121, 0.2) !important;
+        border: none !important;
+        transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) !important;
+        outline: none !important;
+        outline-offset: 0 !important;
+        position: relative !important;
+        z-index: 10 !important;
       }
 
-      /* 批量操作增强样式 - 优化间距和视觉层次 */
+      /* 右下角选中胶囊 - 精致小巧版 */
+      .memo.normal.is-selected::after,
+      .memo.is-selected::after,
+      .memo-item.is-selected::after,
+      .note-item.is-selected::after,
+      [data-slug].is-selected::after,
+      [data-testid="memo-item"].is-selected::after,
+      .card-memo.is-selected::after,
+      .memo-card.is-selected::after {
+        content: '已选中';
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        background: var(--accent);
+        color: white;
+        font-size: 10px;
+        font-weight: 500;
+        padding: 2px 6px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(48, 207, 121, 0.25);
+        animation: pillSlideIn 0.3s ease-out;
+        z-index: 100;
+      }
+
+      @keyframes pillSlideIn {
+        from {
+          transform: translateY(10px) scale(0.8);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0) scale(1);
+          opacity: 1;
+        }
+      }
+
+      /* 确保未选中状态有基础阴影 - 添加可点击提示 */
+      .memo.normal,
+      .memo,
+      .memo-item,
+      .note-item,
+      [data-slug],
+      [data-testid="memo-item"],
+      .card-memo,
+      .memo-card {
+        transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) !important;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04) !important;
+        cursor: pointer !important;
+        user-select: none !important;
+      }
+
+      /* 选中状态下的标签样式优化 */
+      .memo.normal.is-selected .tag-label,
+      .memo.normal.is-selected [data-testid="tag"],
+      .memo.is-selected .tag-label,
+      .memo.is-selected [data-testid="tag"],
+      .memo-item.is-selected .tag-label,
+      .memo-item.is-selected [data-testid="tag"],
+      .note-item.is-selected .tag-label,
+      .note-item.is-selected [data-testid="tag"],
+      [data-slug].is-selected .tag-label,
+      [data-slug].is-selected [data-testid="tag"],
+      [data-testid="memo-item"].is-selected .tag-label,
+      [data-testid="memo-item"].is-selected [data-testid="tag"] {
+        background: #e0e7ff !important;
+        color: #3730a3 !important;
+      }
+
+      /* 移除所有选择按钮相关样式 - 采用极简设计 */
+
+      /* 笔记卡片悬停效果 */
+      .memo.normal:hover,
+      .memo:hover,
+      .memo-item:hover,
+      .note-item:hover,
+      [data-slug]:hover,
+      [data-testid="memo-item"]:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
+        transform: translateY(-1px) !important;
+      }
+
+      /* 确保选中状态的悬停效果更强 - 光晕 + 胶囊增强 */
+      .memo.normal.is-selected:hover,
+      .memo.is-selected:hover,
+      .memo-item.is-selected:hover,
+      .note-item.is-selected:hover,
+      [data-slug].is-selected:hover,
+      [data-testid="memo-item"].is-selected:hover {
+        box-shadow: 0 0 20px rgba(48, 207, 121, 0.25) !important;
+        border: none !important;
+      }
+
+      /* 悬停时胶囊效果增强 */
+      .memo.normal.is-selected:hover::after,
+      .memo.is-selected:hover::after,
+      .memo-item.is-selected:hover::after,
+      .note-item.is-selected:hover::after,
+      [data-slug].is-selected:hover::after,
+      [data-testid="memo-item"].is-selected:hover::after,
+      .card-memo.is-selected:hover::after,
+      .memo-card.is-selected:hover::after {
+        transform: scale(1.05);
+        box-shadow: 0 3px 8px rgba(48, 207, 121, 0.4);
+      }
+
+      /* 批量操作增强样式 - 现代卡片风格 */
       .flomo-section {
-        margin: 12px 0;  /* 减小外边距，使布局更紧凑 */
-        padding: 14px;   /* 减小内边距 */
-        border: 1px solid #e9ecef;
-        border-radius: 6px;  /* 稍微减小圆角 */
-        background: rgba(248,249,250,.4);  /* 更淡的背景 */
+        margin: 16px 0;
+        padding: 20px;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #fafbff 0%, #f8faff 100%);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+
+      .flomo-section:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        transform: translateY(-1px);
       }
 
       .flomo-section-header {

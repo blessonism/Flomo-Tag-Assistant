@@ -21,28 +21,152 @@ window.FlomoUI.SelectionController = class SelectionController {
 
     this.setupEventListeners();
     this.injectSelectionUI();
+    this.initTutorial();
     this.isInitialized = true;
-    
+
     console.log('SelectionController 已初始化');
+  }
+
+  /**
+   * 初始化教程
+   */
+  static initTutorial() {
+    // 检查是否需要显示教程
+    const hasShown = localStorage.getItem('flomo-tutorial-shown');
+    if (!hasShown) {
+      // 延迟3秒显示教程，让用户先熟悉界面
+      setTimeout(() => {
+        this.showTutorial();
+        localStorage.setItem('flomo-tutorial-shown', 'true');
+      }, 3000);
+    }
+  }
+
+  /**
+   * 显示教程
+   */
+  static showTutorial() {
+    if (window.FlomoTutorial) {
+      window.FlomoTutorial.show();
+    } else {
+      // 如果教程组件还没加载，创建简单版本
+      this.showSimpleTutorial();
+    }
+  }
+
+  /**
+   * 显示简单教程
+   */
+  static showSimpleTutorial() {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: white; border-radius: 16px; padding: 32px; max-width: 500px; width: 90%;
+                  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); text-align: center;">
+        <h2 style="font-size: 24px; font-weight: 700; color: #1a1a1a; margin-bottom: 16px;">
+          🎯 笔记选择功能
+        </h2>
+        <p style="font-size: 16px; color: #64748b; line-height: 1.6; margin-bottom: 24px;">
+          您可以通过以下方式选择笔记：<br><br>
+          • <strong>双击卡片左侧</strong>选择笔记<br>
+          • <strong>双击卡片右侧</strong>进入编辑模式<br>
+          • <strong>Ctrl+右键</strong>点击笔记<br>
+          • 选中的笔记会显示<strong>绿色光晕</strong>
+        </p>
+        <button onclick="this.parentElement.parentElement.remove()"
+                style="padding: 12px 24px; border: none; background: var(--accent);
+                       color: white; border-radius: 8px; cursor: pointer; font-size: 16px;">
+          开始使用
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
   }
 
   /**
    * 设置事件监听器
    */
   static setupEventListeners() {
-    // 监听笔记点击选择
+    // 方案A：高优先级事件捕获
     document.addEventListener('click', (e) => {
       const noteElement = this.findNoteElement(e.target);
-      if (noteElement && e.target.classList.contains('flomo-note-selector')) {
+
+      if (noteElement) {
+        // 检查是否点击了链接、按钮等交互元素
+        const isInteractiveElement = e.target.closest('a, button, input, textarea, select, [contenteditable="true"]');
+        const isEditElement = e.target.closest('.edit-button, .edit-icon, [data-action="edit"], .display, .mainContent, .content.copy-allowed, .richText');
+        // 排除保存按钮和编辑相关按钮
+        const isSaveElement = e.target.closest('.saveBtn, .save-button, [data-action="save"], button[title*="保存"], .confirm-button, .submit-button');
+
+        if (!isInteractiveElement && !isEditElement && !isSaveElement) {
+          // 使用更高优先级的事件处理
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.toggleNoteSelection(noteElement);
+        }
+      }
+    }, true); // 使用捕获阶段
+
+    // 方案B：区域划分的双击处理
+    document.addEventListener('dblclick', (e) => {
+      const noteElement = this.findNoteElement(e.target);
+      if (noteElement) {
+        // 排除保存按钮和编辑相关元素
+        const isSaveElement = e.target.closest('.saveBtn, .save-button, [data-action="save"], button[title*="保存"], .confirm-button, .submit-button');
+        const isEditElement = e.target.closest('button, input, textarea, select, [contenteditable="true"]');
+
+        if (!isSaveElement && !isEditElement) {
+          // 检测双击位置是否在左侧区域
+          if (this.isLeftAreaClick(e, noteElement)) {
+            // 左侧区域：选中标签
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            this.toggleNoteSelection(noteElement);
+          }
+          // 右侧区域：不阻止事件，保持Flomo原有编辑功能
+        }
+      }
+    }, true);
+
+    // 方案C：右键选择作为备选
+    document.addEventListener('contextmenu', (e) => {
+      const noteElement = this.findNoteElement(e.target);
+      if (noteElement && e.ctrlKey) { // Ctrl+右键选择
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         this.toggleNoteSelection(noteElement);
+      }
+    }, true);
+
+    // 监听键盘快捷键和区域提示
+    document.addEventListener('keydown', (e) => {
+      this.handleKeyboardShortcuts(e);
+
+      // Shift键显示区域划分提示
+      if (e.key === 'Shift') {
+        document.body.classList.add('show-area-hints');
       }
     });
 
-    // 监听键盘快捷键
-    document.addEventListener('keydown', (e) => {
-      this.handleKeyboardShortcuts(e);
+    document.addEventListener('keyup', (e) => {
+      // 释放Shift键隐藏区域提示
+      if (e.key === 'Shift') {
+        document.body.classList.remove('show-area-hints');
+      }
     });
 
     // 监听页面变化
@@ -59,11 +183,9 @@ window.FlomoUI.SelectionController = class SelectionController {
   static injectSelectionUI() {
     // 为页面中的笔记添加选择按钮
     this.addSelectionButtons();
-    
-    // 定期检查新笔记
-    setInterval(() => {
-      this.addSelectionButtons();
-    }, 2000);
+
+    // 移除定期检查 - 改为事件驱动
+    // setInterval 会导致频繁的日志输出和性能问题
   }
 
   /**
@@ -71,8 +193,14 @@ window.FlomoUI.SelectionController = class SelectionController {
    */
   static addSelectionButtons() {
     const noteElements = window.FlomoDOM?.SelectorManager?.findGlobalElements('note') || [];
-    
-    noteElements.forEach(noteElement => {
+
+    // 只在首次初始化时输出日志
+    if (noteElements.length > 0 && !this._hasLoggedNoteCount) {
+      console.log(`🔍 SelectionController: 找到 ${noteElements.length} 个笔记元素`);
+      this._hasLoggedNoteCount = true;
+    }
+
+    noteElements.forEach((noteElement) => {
       if (!noteElement.querySelector('.flomo-note-selector')) {
         this.addSelectionButton(noteElement);
       }
@@ -80,40 +208,15 @@ window.FlomoUI.SelectionController = class SelectionController {
   }
 
   /**
-   * 为单个笔记添加选择按钮
+   * 为单个笔记添加选择按钮 - 不再需要按钮
    * @param {Element} noteElement - 笔记元素
    */
   static addSelectionButton(noteElement) {
-    const button = document.createElement('button');
-    button.className = 'flomo-note-selector';
-    button.innerHTML = '☐';
-    button.title = '选择此笔记';
-    
-    // 设置按钮样式
-    button.style.cssText = `
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      width: 24px;
-      height: 24px;
-      border: 2px solid #ddd;
-      border-radius: 4px;
-      background: white;
-      cursor: pointer;
-      font-size: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 100;
-      transition: all 0.2s ease;
-    `;
-
-    // 确保笔记元素有相对定位
+    // 完全移除按钮，只保持卡片原有样式
     if (getComputedStyle(noteElement).position === 'static') {
       noteElement.style.position = 'relative';
     }
-
-    noteElement.appendChild(button);
+    // 移除冗余日志
   }
 
   /**
@@ -233,22 +336,10 @@ window.FlomoUI.SelectionController = class SelectionController {
    * @param {boolean} isSelected - 是否选中
    */
   static updateSelectionUI(noteElement, isSelected) {
-    const button = noteElement.querySelector('.flomo-note-selector');
-    if (!button) return;
-
+    // 极简设计：只切换CSS类，通过光晕和胶囊显示选中状态
     if (isSelected) {
-      button.innerHTML = '☑';
-      button.classList.add('is-on');
-      button.style.background = 'var(--accent)';
-      button.style.color = 'white';
-      button.style.borderColor = 'var(--accent)';
       noteElement.classList.add('is-selected');
     } else {
-      button.innerHTML = '☐';
-      button.classList.remove('is-on');
-      button.style.background = 'white';
-      button.style.color = '#666';
-      button.style.borderColor = '#ddd';
       noteElement.classList.remove('is-selected');
     }
   }
@@ -266,6 +357,34 @@ window.FlomoUI.SelectionController = class SelectionController {
         this.updateSelectionUI(noteElement, isSelected);
       }
     });
+  }
+
+  /**
+   * 检测点击是否在卡片左侧区域
+   * @param {MouseEvent} event - 鼠标事件
+   * @param {Element} noteElement - 笔记元素
+   * @returns {boolean} 是否在左侧区域
+   */
+  static isLeftAreaClick(event, noteElement) {
+    try {
+      // 获取笔记卡片的边界信息
+      const rect = noteElement.getBoundingClientRect();
+
+      // 计算点击位置相对于卡片的坐标
+      const clickX = event.clientX - rect.left;
+      const cardWidth = rect.width;
+
+      // 左侧区域占40%，右侧区域占60%
+      const leftAreaWidth = cardWidth * 0.4;
+
+      console.log(`[SelectionController] 双击检测: 点击位置=${clickX.toFixed(1)}, 卡片宽度=${cardWidth.toFixed(1)}, 左侧区域=${leftAreaWidth.toFixed(1)}`);
+
+      return clickX <= leftAreaWidth;
+    } catch (error) {
+      console.warn('[SelectionController] 区域检测失败:', error);
+      // 出错时默认为左侧区域，保持选中功能
+      return true;
+    }
   }
 
   /**
@@ -334,8 +453,8 @@ window.FlomoUI.SelectionController = class SelectionController {
    * @param {Array} selectedNotes - 选中的笔记数组
    */
   static updateSelection(selectedNotes) {
-    // 这个方法由UIController调用，用于同步选择状态
-    console.log('SelectionController 收到选择更新:', selectedNotes.length);
+    // 这个方法已废弃，不再需要外部同步
+    // SelectionController 自己管理选择状态
   }
 
   /**

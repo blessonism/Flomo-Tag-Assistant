@@ -32,10 +32,12 @@ window.FlomoUI.Toast = class Toast {
     document.body.appendChild(toast);
     this.activeToasts.add(toast);
 
-    // 触发显示动画
+    // 触发显示动画 - 确保渐进式出现
     requestAnimationFrame(() => {
-      toast.style.opacity = '1';
-      toast.style.transform = 'translateX(0)';
+      requestAnimationFrame(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateX(0)';
+      });
     });
 
     // 自动隐藏
