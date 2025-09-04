@@ -528,7 +528,7 @@ window.FlomoUI.UIController = class UIController {
         // 智能反馈消息
         const message = response.data.fallback 
           ? '💡 已启用本地推荐模式'
-          : '✨ AI推荐完成';
+          : '✨ 成功插入标签完成';
         window.FlomoUI?.Toast?.success(message);
       } else {
         throw new Error(response?.error || 'AI推荐失败');
@@ -1090,25 +1090,50 @@ window.FlomoUI.UIController = class UIController {
         return;
       }
 
-      window.FlomoUI?.ProgressIndicator?.show(
-        '批量添加标签...',
-        `目标标签: ${tags.join('、')}；笔记数: ${selectedNotes.length}`
-      );
+      // 🔧 只有5个以上笔记才显示进度条
+      const shouldShowProgress = selectedNotes.length >= 5;
+
+      if (shouldShowProgress) {
+        window.FlomoUI?.ProgressIndicator?.show(
+          '批量添加标签...',
+          `目标标签: ${tags.join('、')}；笔记数: ${selectedNotes.length}`
+        );
+      }
 
       const noteElements = selectedNotes.map(note => note.element).filter(Boolean);
       const result = await window.FlomoDOM?.BatchProcessor?.batchAddTags(noteElements, tags);
 
-      // 根据实际结果显示不同的反馈
-      if (result.success.length > 0) {
-        window.FlomoUI?.ProgressIndicator?.showSuccess(
-          `完成：成功 ${result.success.length}，失败 ${result.failed.length}`,
-          2000
-        );
+      // 根据是否显示进度条来决定反馈方式
+      if (shouldShowProgress) {
+        // 有进度条的情况：使用进度指示器显示结果
+        if (result.success.length > 0) {
+          window.FlomoUI?.ProgressIndicator?.showSuccess(
+            `完成：成功 ${result.success.length}，失败 ${result.failed.length}`,
+            2000
+          );
+        } else {
+          window.FlomoUI?.ProgressIndicator?.showError(
+            `失败：所有 ${result.failed.length} 个笔记都未能添加标签`,
+            3000
+          );
+        }
       } else {
-        window.FlomoUI?.ProgressIndicator?.showError(
-          `失败：所有 ${result.failed.length} 个笔记都未能添加标签`,
-          3000
-        );
+        // 无进度条的情况：使用Toast显示结果
+        if (result.success.length > 0) {
+          // 🔧 根据调用来源显示不同的消息
+          const isFromAI = this._isFromAIRecommendation;
+          if (isFromAI) {
+            window.FlomoUI?.Toast?.success('✨ 标签添加成功');
+          } else {
+            window.FlomoUI?.Toast?.success(
+              `批量添加完成：成功 ${result.success.length}，失败 ${result.failed.length}`
+            );
+          }
+        } else {
+          window.FlomoUI?.Toast?.error(
+            `批量添加失败：所有 ${result.failed.length} 个笔记都未能添加标签`
+          );
+        }
       }
 
       // 记录到历史
@@ -1388,8 +1413,16 @@ window.FlomoUI.UIController = class UIController {
 
       console.log(`[UIController] 开始智能添加标签: ${tags.join(', ')} (来源: ${source})`);
 
-      // 执行批量添加（不修改原有的Toast逻辑）
-      await this.handleBatchAddTags(tags);
+      // 🔧 标记为AI推荐来源
+      this._isFromAIRecommendation = true;
+
+      try {
+        // 执行批量添加
+        await this.handleBatchAddTags(tags);
+      } finally {
+        // 清除标记
+        this._isFromAIRecommendation = false;
+      }
 
       // 学习用户偏好（为未来的推荐改进）
       this.recordUserPreference(tags, selectedNotes);

@@ -131,23 +131,19 @@ window.FlomoDOM.TagEditor = class TagEditor {
       // 获取插入模式配置
       const insertPrefix = await this.getInsertPrefix();
       const toInsert = insertPrefix + tagsToAdd.map(t => `#${t}`).join(' ');
-      console.log('📝 准备插入:', toInsert);
 
-      // 插入标签
+      // 插入标签（静默模式）
       try {
         await this.insertTextToEditor(inputElement, toInsert);
-        console.log('✅ 文本插入完成');
       } catch (insertError) {
         console.error('❌ 文本插入失败:', insertError);
         throw insertError;
       }
 
-      // 增强的插入验证机制
+      // 验证插入结果
       const verify = () => {
         const content = this.readEditorContent(inputElement);
-        console.log('🔍 验证内容:', content);
-        // 修复验证逻辑：中文标签后面可能没有单词边界
-        const hasAnyTag = tagsToAdd.some(t => {
+        return tagsToAdd.some(t => {
           const patterns = [
             new RegExp(`#${t}\\b`),     // 英文标签后有单词边界
             new RegExp(`#${t}(?=\\s|$)`), // 中文标签后是空格或结尾
@@ -155,57 +151,46 @@ window.FlomoDOM.TagEditor = class TagEditor {
           ];
           return patterns.some(pattern => pattern.test(content));
         });
-        console.log('✅ 验证结果:', hasAnyTag);
-        return hasAnyTag;
       };
 
-      // 多次重试验证，增加成功率
+      // 验证插入结果（静默重试）
       let verifySuccess = false;
       const maxVerifyAttempts = 5;
 
       for (let attempt = 0; attempt < maxVerifyAttempts; attempt++) {
         if (verify()) {
           verifySuccess = true;
-          console.log(`✅ 验证成功 (尝试 ${attempt + 1})`);
           break;
         }
 
         if (attempt < maxVerifyAttempts - 1) {
-          const waitTime = 100 * (attempt + 1); // 递增等待时间
-          console.log(`⏳ 验证失败，等待${waitTime}ms后重试 (尝试 ${attempt + 1}/${maxVerifyAttempts})`);
+          const waitTime = 100 * (attempt + 1);
           await new Promise(resolve => setTimeout(resolve, waitTime));
         }
       }
 
       if (!verifySuccess) {
-        console.error('❌ 多次验证失败：标签未成功插入');
+        console.error('❌ 标签插入验证失败');
         throw new Error('标签插入验证失败，请检查笔记是否可编辑');
       }
 
-      // 保存编辑内容 - 使用Shift+Enter
-      console.log('💾 保存编辑内容...');
+      // 保存编辑内容
       await this.saveEditContent(inputElement);
 
       // 保存并处理自动退出
       try {
-        console.log('💾 开始保存');
         await this.triggerSave(noteElement);
-        console.log('✅ 保存完成');
       } catch (saveError) {
         console.error('❌ 保存失败:', saveError);
         throw saveError;
       }
 
       try {
-        console.log('🚪 处理自动退出');
         await this.handleAutoExit(noteElement, inputElement);
-        console.log('✅ 自动退出完成');
       } catch (exitError) {
         console.warn('⚠️ 自动退出失败:', exitError);
         // 自动退出失败不应该影响标签添加的成功
       }
-
-      console.log('🎉 TagEditor.addTagsToNote 完成');
       return {
         added: tagsToAdd,
         skipped: uniqueTags.filter(t => !tagsToAdd.includes(t))
@@ -433,9 +418,7 @@ window.FlomoDOM.TagEditor = class TagEditor {
    */
   static async handleAutoExit(noteElement, inputElement) {
     try {
-      console.log('🚪 开始处理自动退出');
-
-      // 1. 获取配置，增加重试机制
+      // 获取配置（静默模式）
       let config = {};
       try {
         const response = await Promise.race([
@@ -446,19 +429,15 @@ window.FlomoDOM.TagEditor = class TagEditor {
         ]);
         config = response?.data || response || {};
       } catch (configError) {
-        console.warn('获取配置失败，使用默认配置:', configError.message);
         config = { autoExitAfterInsert: true }; // 默认启用自动退出
       }
 
-      const autoExit = config.autoExitAfterInsert !== false; // 默认 true
-      console.log('🔧 自动退出配置:', autoExit);
+      const autoExit = config.autoExitAfterInsert !== false;
 
       if (autoExit) {
-        // 2. 等待保存完成，增加超时保护
-        console.log('💾 等待保存完成...');
+        // 等待保存完成
         try {
           await this.waitForSaveComplete(noteElement, 4000);
-          console.log('✅ 保存完成确认');
         } catch (saveError) {
           console.warn('保存等待超时，继续退出流程:', saveError.message);
         }
@@ -466,13 +445,9 @@ window.FlomoDOM.TagEditor = class TagEditor {
         // 3. 额外等待确保UI稳定
         await new Promise(resolve => setTimeout(resolve, 300));
 
-        // 4. 执行退出编辑模式，增加错误处理
-        console.log('🚪 执行退出编辑模式');
+        // 执行退出编辑模式
         try {
           await window.FlomoDOM.EditModeManager.ensureExitEditMode(noteElement, inputElement, 2500);
-          console.log('✅ 退出编辑模式成功');
-
-          // 5. 通知UI控制器清理推荐界面
           this.notifyTagInsertionComplete();
 
         } catch (exitError) {
@@ -593,9 +568,7 @@ window.FlomoDOM.TagEditor = class TagEditor {
    */
   static async saveEditContent(inputElement) {
     try {
-      console.log('💾 开始保存编辑内容');
-
-      // 方法1：使用Shift+Enter保存（Flomo的标准保存方式）
+      // 使用Shift+Enter保存（Flomo的标准保存方式）
       const shiftEnterEvent = new KeyboardEvent('keydown', {
         key: 'Enter',
         code: 'Enter',
@@ -606,17 +579,15 @@ window.FlomoDOM.TagEditor = class TagEditor {
       });
 
       inputElement.dispatchEvent(shiftEnterEvent);
-      console.log('✅ 发送Shift+Enter保存命令');
 
       // 等待保存完成
       await new Promise(resolve => setTimeout(resolve, 300));
 
-      // 方法2：备用 - 寻找保存按钮
+      // 备用：寻找保存按钮
       const noteElement = inputElement.closest('.memo, .note-item, [data-slug]');
       if (noteElement) {
         const saveBtn = noteElement.querySelector('.saveBtn, .save-button, [data-action="save"], button[title*="保存"]');
         if (saveBtn && saveBtn.offsetParent !== null) {
-          console.log('🔘 找到保存按钮，点击保存');
           if (typeof saveBtn.click === 'function') {
             saveBtn.click();
           } else {
@@ -627,7 +598,6 @@ window.FlomoDOM.TagEditor = class TagEditor {
 
       // 等待保存处理完成
       await new Promise(resolve => setTimeout(resolve, 500));
-      console.log('✅ 保存操作完成');
 
     } catch (error) {
       console.warn('保存编辑内容失败:', error);
