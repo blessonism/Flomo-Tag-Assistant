@@ -123,12 +123,35 @@ window.FlomoUI.PanelView = class PanelView {
           <button id="flomo-audit-tags" class="flomo-button" style="width: 100%; margin-top: 12px;">
             AI 审计
           </button>
+
+          <!-- 🔧 新增分析模式选择器 -->
+          <div class="analysis-mode-section" style="margin-top: 16px; padding: 12px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <div class="mode-label" style="font-size: 13px; font-weight: 500; color: #475569; margin-bottom: 8px;">
+              分析模式
+            </div>
+            <div class="mode-options" style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <label class="mode-option" style="flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="radio" name="analysis-mode" value="fast" checked="checked"
+                       style="margin: 0; accent-color: #3b82f6;">
+                <span style="font-size: 12px; color: #64748b;">快速模式</span>
+              </label>
+              <label class="mode-option" style="flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="radio" name="analysis-mode" value="precise"
+                       style="margin: 0; accent-color: #3b82f6;">
+                <span style="font-size: 12px; color: #64748b;">精确模式</span>
+              </label>
+            </div>
+            <div class="mode-description" style="font-size: 11px; color: #94a3b8; line-height: 1.4;">
+              <span id="mode-desc-text">快速模式：仅使用字符相似度，速度快</span>
+            </div>
+          </div>
+
           <div style="display:flex; gap:8px;">
             <button id="flomo-analyze-tags" class="flomo-button" style="width: 100%; margin-top: 12px;">
               分析标签（旧）
             </button>
             <button id="flomo-analyze-tags-v2" class="flomo-button secondary" style="width: 100%; margin-top: 12px;">
-              分析标签（新）
+              分析标签（增强）
             </button>
           </div>
         </div>
@@ -785,12 +808,87 @@ window.FlomoUI.PanelView = class PanelView {
     const analyzeV2Btn = this.panel.querySelector('#flomo-analyze-tags-v2');
     if (analyzeV2Btn) {
       analyzeV2Btn.addEventListener('click', () => {
-        this.panel.dispatchEvent(new CustomEvent('dedupe:analyze-v2'));
+        // 🔧 延迟获取模式，确保radio状态已更新
+        setTimeout(() => {
+          const selectedMode = PanelView.getSelectedAnalysisMode();
+          console.log('[PanelView] 按钮点击，准备发送事件，模式:', selectedMode);
+
+          this.panel.dispatchEvent(new CustomEvent('dedupe:analyze-v2', {
+            detail: { mode: selectedMode }
+          }));
+
+          console.log('[PanelView] 事件已发送，detail:', { mode: selectedMode });
+        }, 10); // 短暂延迟确保状态更新
       });
     }
 
+    // 🔧 设置分析模式选择器事件（延迟执行确保DOM已渲染）
+    setTimeout(() => {
+      PanelView.setupAnalysisModeEvents();
+    }, 100);
+
     // 设置批量操作相关事件
     this.setupBatchOperationEvents();
+  }
+
+  /**
+   * 🔧 设置分析模式选择器事件（使用事件委托）
+   */
+  static setupAnalysisModeEvents() {
+    // 避免重复绑定
+    if (PanelView._modeEventsBound) {
+      console.log('[PanelView] 分析模式事件已绑定，跳过');
+      return;
+    }
+
+    // 使用事件委托，避免DOM重新创建导致的事件丢失
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.name === 'analysis-mode') {
+        console.log('[PanelView] 模式切换事件触发:', e.target.value, '选中状态:', e.target.checked);
+
+        if (e.target.checked) {
+          const mode = e.target.value;
+          const modeDescText = document.querySelector('#mode-desc-text');
+
+          if (modeDescText) {
+            if (mode === 'fast') {
+              modeDescText.textContent = '快速模式：仅使用字符相似度，速度快';
+            } else if (mode === 'precise') {
+              modeDescText.textContent = '精确模式：包含AI语义验证，准确度高';
+            }
+            console.log('[PanelView] 描述文本已更新:', modeDescText.textContent);
+          } else {
+            console.warn('[PanelView] 未找到描述文本元素 #mode-desc-text');
+          }
+        }
+      }
+    });
+
+    PanelView._modeEventsBound = true;
+    console.log('[PanelView] 已设置分析模式事件委托');
+  }
+
+  /**
+   * 🔧 获取选中的分析模式
+   */
+  static getSelectedAnalysisMode() {
+    // 直接从document查找，不限制在panel内
+    const selectedRadio = document.querySelector('input[name="analysis-mode"]:checked');
+
+    if (selectedRadio) {
+      console.log('[PanelView] 找到选中的模式:', selectedRadio.value);
+      return selectedRadio.value;
+    }
+
+    // 如果没有选中的，检查所有radio的状态
+    const allRadios = document.querySelectorAll('input[name="analysis-mode"]');
+    console.log('[PanelView] 未找到选中的radio，检查所有radio状态:');
+    allRadios.forEach((radio, index) => {
+      console.log(`  - Radio ${index + 1}: value="${radio.value}", checked=${radio.checked}`);
+    });
+
+    console.log('[PanelView] 返回默认模式: fast');
+    return 'fast';
   }
 
   /**

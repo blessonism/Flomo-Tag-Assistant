@@ -5,7 +5,7 @@
 
 :root {
   /* === 苹果设计系统色彩 === */
-  --apple-primary: #007AFF;
+  --apple-primary: #30CF79;  /* 改为指定的绿色主题 */
   --apple-secondary: #5AC8FA;
   --apple-success: #34C759;
   --apple-warning: #FF9500;
@@ -118,7 +118,7 @@
 }
 
 .apple-btn-primary:hover:not(:disabled) {
-  background: #0051D5;
+  background: #7BC49A;  /* 稍深的绿色悬停效果 */
   transform: translateY(-1px);
   box-shadow: var(--apple-shadow-md);
 }
@@ -151,7 +151,7 @@
 }
 
 .apple-btn-text:hover:not(:disabled) {
-  background: rgba(0, 122, 255, 0.08);
+  background: rgba(138, 217, 177, 0.08);  /* 指定绿色悬停背景 */
   border-radius: var(--apple-radius-sm);
 }
 
@@ -200,7 +200,7 @@
 
 .apple-input:focus {
   border-color: var(--apple-primary);
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(138, 217, 177, 0.1);  /* 指定绿色焦点阴影 */
 }
 
 .apple-input:disabled {
@@ -299,7 +299,7 @@
 }
 
 .apple-badge-primary {
-  background: rgba(0, 122, 255, 0.1);
+  background: rgba(138, 217, 177, 0.1);  /* 指定绿色徽章背景 */
   color: var(--apple-primary);
 }
 
@@ -429,57 +429,8 @@
   color: var(--apple-gray-5);
 }
 
-/* === 笔记卡片区域划分提示 === */
-.memo, .note-card {
-  position: relative;
-}
-
-/* 悬停时显示区域划分提示 */
-.memo:hover::before,
-.note-card:hover::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(90deg, rgba(48, 207, 121, 0.05) 0%, rgba(48, 207, 121, 0.02) 80%, transparent 100%);
-  border-radius: 8px 0 0 8px;
-  pointer-events: none;
-  z-index: 1;
-  transition: opacity 0.2s ease;
-  opacity: 0;
-}
-
-.memo:hover::after,
-.note-card:hover::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(270deg, rgba(0, 122, 255, 0.05) 0%, rgba(0, 122, 255, 0.02) 80%, transparent 100%);
-  border-radius: 0 8px 8px 0;
-  pointer-events: none;
-  z-index: 1;
-  transition: opacity 0.2s ease;
-  opacity: 0;
-}
-
-/* 当用户按住Shift键时显示区域提示 */
-body.show-area-hints .memo::before,
-body.show-area-hints .note-card::before,
-body.show-area-hints .memo::after,
-body.show-area-hints .note-card::after {
-  opacity: 1;
-}
-
-/* 选中状态的笔记保持原有样式 */
-.memo.is-selected,
-.note-card.is-selected {
-  box-shadow: 0 0 0 2px rgba(48, 207, 121, 0.3), 0 0 20px rgba(48, 207, 121, 0.15);
-}
+/* === 笔记卡片样式（移除可能冲突的样式） === */
+/* 注释掉可能影响原有flomo样式的代码 */
 
 .apple-empty-state-icon {
   font-size: 48px;
@@ -566,7 +517,7 @@ body.show-area-hints .note-card::after {
 /* 高对比度模式 */
 @media (prefers-contrast: high) {
   :root {
-    --apple-primary: #0000FF;
+    --apple-primary: #6BB584;  /* 高对比度模式下的深绿色 */
     --apple-gray-3: #666666;
     --apple-gray-5: #333333;
   }
@@ -582,3 +533,245 @@ body.show-area-hints .note-card::after {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* === 🔧 增强的聚类分析样式 === */
+
+/* 增强的聚类显示 */
+.govern-cluster.enhanced {
+  background: white;
+  border: 1px solid var(--apple-gray-3);
+  border-radius: var(--apple-radius-lg);
+  padding: var(--apple-space-4);
+  margin-bottom: var(--apple-space-4);
+  transition: var(--apple-transition-normal);
+}
+
+.govern-cluster.enhanced:hover {
+  border-color: var(--apple-gray-4);
+  box-shadow: var(--apple-shadow-md);
+}
+
+.govern-cluster.enhanced.confirmed {
+  border-color: var(--apple-success);
+  background: rgba(52, 199, 89, 0.02);
+}
+
+.govern-cluster.enhanced.rejected {
+  border-color: var(--apple-danger);
+  background: rgba(255, 59, 48, 0.02);
+  opacity: 0.7;
+}
+
+/* 聚类头部 */
+.cluster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--apple-space-3);
+}
+
+.cluster-scores {
+  display: flex;
+  gap: var(--apple-space-2);
+  align-items: center;
+}
+
+.similarity-score {
+  background: var(--apple-primary);
+  color: white;
+  padding: 2px var(--apple-space-2);
+  border-radius: var(--apple-radius-sm);
+  font-size: var(--apple-font-size-xs);
+  font-weight: 600;
+}
+
+.confidence-badge {
+  padding: 2px var(--apple-space-2);
+  border-radius: var(--apple-radius-sm);
+  font-size: var(--apple-font-size-xs);
+  font-weight: 600;
+}
+
+.confidence-badge.high {
+  background: var(--apple-success);
+  color: white;
+}
+
+.confidence-badge.medium {
+  background: var(--apple-warning);
+  color: white;
+}
+
+.confidence-badge.low {
+  background: var(--apple-danger);
+  color: white;
+}
+
+/* 聚类标签 */
+.cluster-tags .cluster-tag.primary {
+  background: #30CF79;  /* 指定的绿色，只比其他标签稍深 */
+  color: white;
+  font-weight: 600;
+}
+
+/* 相似性原因说明 */
+.cluster-reason {
+  display: flex;
+  align-items: center;
+  gap: var(--apple-space-2);
+  margin: var(--apple-space-3) 0;
+  padding: var(--apple-space-3);
+  background: var(--apple-gray-1);
+  border-radius: var(--apple-radius-md);
+  font-size: var(--apple-font-size-sm);
+  color: var(--apple-gray-6);
+}
+
+.reason-icon {
+  font-size: var(--apple-font-size-base);
+}
+
+/* 聚类操作按钮 */
+.cluster-actions {
+  display: flex;
+  gap: var(--apple-space-2);
+  margin-top: var(--apple-space-3);
+}
+
+.cluster-confirm-btn.confirmed {
+  background: var(--apple-success) !important;
+  color: white !important;
+}
+
+.cluster-reject-btn.rejected {
+  background: var(--apple-danger) !important;
+  color: white !important;
+}
+
+/* 分析模式选择器 */
+.analysis-mode-section {
+  margin-bottom: 16px;
+}
+
+/* 聚类详细分析弹窗样式已删除 */
+
+/* 🔧 基础弹窗样式 */
+.flomo-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 20px;
+}
+
+.flomo-modal {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.flomo-modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.flomo-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.flomo-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.flomo-modal-close:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.flomo-modal-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.flomo-modal-footer {
+  padding: 16px 24px 20px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.flomo-button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: none;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.flomo-button.secondary {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.flomo-button.secondary:hover {
+  background: #e5e7eb;
+}
+
+/* 关键发现样式已删除 */
+
+.mode-options {
+  display: flex;
+  gap: var(--apple-space-2);
+}
+
+.mode-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--apple-space-2);
+  cursor: pointer;
+  padding: var(--apple-space-2);
+  border-radius: var(--apple-radius-sm);
+  /* 移除不必要的transition和hover效果 */
+}
+
+.mode-option input[type="radio"]:checked + span {
+  color: var(--apple-primary);
+  font-weight: 600;
+}
+
+/* 治理队列样式已删除 */

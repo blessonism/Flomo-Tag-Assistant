@@ -3,7 +3,7 @@
  * 处理消息路由、扩展生命周期管理和错误处理
  */
 
-/* global TagHealth, GovernanceQueue */
+/* global TagHealth */
 
 
 // 导入其他模块
@@ -12,7 +12,6 @@ importScripts(
   'openaiService.js',
   'tagAnalyzer.js',
   'tagHealth_v2.js',
-  'governanceQueue.js',
   'cacheManager.js',
   'batchProcessor.js',
   'errorHandler.js',
@@ -51,6 +50,7 @@ class BackgroundManager {
     this.messageHandlers.set('GET_CONFIG', this.handleGetConfig.bind(this));
     this.messageHandlers.set('GET_API_KEY', this.handleGetApiKey.bind(this));
     this.messageHandlers.set('CLEAR_CACHE', this.handleClearCache.bind(this));
+    this.messageHandlers.set('CLEAR_TAG_CACHE', this.handleClearTagCache.bind(this));
     this.messageHandlers.set('TEST_API_CONNECTION', this.handleTestApiConnection.bind(this));
     this.messageHandlers.set('REPORT_ERROR', this.handleReportError.bind(this));
     this.messageHandlers.set('CONTENT_SCRIPT_READY', this.handleContentScriptReady.bind(this));
@@ -74,14 +74,10 @@ class BackgroundManager {
     this.messageHandlers.set('ANALYZE_TAGS_V2', this.handleAnalyzeTagsV2.bind(this));
     // AI 聚类（实验）
     this.messageHandlers.set('ANALYZE_TAGS_AI', this.handleAnalyzeTagsAI.bind(this));
+    // 重复标签检测（重构版）
+    this.messageHandlers.set('DETECT_DUPLICATE_TAGS', this.handleDetectDuplicateTags.bind(this));
 
-    // 治理队列（MVP）
-    this.messageHandlers.set('QUEUE_GET', this.handleQueueGet.bind(this));
-    this.messageHandlers.set('QUEUE_CLEAR', this.handleQueueClear.bind(this));
-    this.messageHandlers.set('QUEUE_ENQUEUE', this.handleQueueEnqueue.bind(this));
-    this.messageHandlers.set('QUEUE_PREVIEW', this.handleQueuePreview.bind(this));
-    this.messageHandlers.set('QUEUE_APPLY', this.handleQueueApply.bind(this));
-    this.messageHandlers.set('QUEUE_UNDO', this.handleQueueUndo.bind(this));
+    // 治理队列相关功能已删除
 
     // 诊断：简单 PING
     this.messageHandlers.set('PING', async ()=>'pong');
@@ -330,28 +326,79 @@ class BackgroundManager {
   }
 
   /**
-   * 处理查找重复标签请求
+   * 🔧 处理查找重复标签请求（全局AI重构版）
    */
   async handleFindDuplicateTags(data) {
     try {
-      const { tags, options = {} } = data;
+      const { tags, tagStats = [], options = {} } = data;
 
       if (!tags || !Array.isArray(tags)) {
-        throw new Error('Invalid tags parameter');
+        throw new Error('标签参数无效');
       }
 
-      const duplicateResults = await TagAnalyzer.findDuplicateTags(tags, options);
+      console.log('[BG] 重复标签检测 - 使用全局AI分析');
+
+      // 🔧 使用全局AI分析进行重复检测
+      const globalResult = await OpenAIService.analyzeTagSystemGlobally(tags, tagStats, {
+        maxTagsPerBatch: options.maxTagsPerBatch || 150,
+        maxTokens: 4000,
+        temperature: 0.1 // 更低温度确保一致性
+      });
+
+      // 🔧 转换为重复检测格式
+      const duplicateResults = {
+        exact: globalResult.duplicateGroups.filter(group => group.type === 'exact'),
+        fuzzy: globalResult.duplicateGroups.filter(group => group.type === 'fuzzy'),
+        hierarchy: globalResult.duplicateGroups.filter(group => group.type === 'variant'),
+        statistics: {
+          totalTags: tags.length,
+          exactDuplicates: globalResult.duplicateGroups.filter(group => group.type === 'exact').length,
+          fuzzyDuplicates: globalResult.duplicateGroups.filter(group => group.type === 'fuzzy').length,
+          hierarchicalRelations: globalResult.duplicateGroups.filter(group => group.type === 'variant').length
+        },
+        source: 'global_ai_analysis'
+      };
 
       // 生成分析报告
       const report = TagAnalyzer.generateAnalysisReport(tags, duplicateResults, []);
 
+      console.log('[BG] 重复标签检测完成:', {
+        exact: duplicateResults.exact.length,
+        fuzzy: duplicateResults.fuzzy.length,
+        hierarchy: duplicateResults.hierarchy.length
+      });
+
       return {
         duplicates: duplicateResults,
-        report
+        report,
+        source: 'global_ai_analysis'
       };
     } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleFindDuplicateTags');
-      throw new Error(info.message || '查找重复标签失败');
+      console.error('[BG] 全局重复检测失败，回退到传统方法:', error);
+
+      // 🔧 回退到传统方法
+      try {
+        const duplicateResults = await TagAnalyzer.findDuplicateTags(tags, options);
+        const report = TagAnalyzer.generateAnalysisReport(tags, duplicateResults, []);
+
+        return {
+          duplicates: duplicateResults,
+          report,
+          source: 'fallback_traditional'
+        };
+      } catch (fallbackError) {
+        // 🎯 增强错误信息，便于前端分类处理
+        let enhancedError = fallbackError?.message || '查找重复标签失败';
+
+        if (fallbackError?.message?.includes('fetch') || fallbackError?.message?.includes('network')) {
+          enhancedError = '网络连接失败，请检查网络设置';
+        } else if (fallbackError?.message?.includes('API') || fallbackError?.message?.includes('key')) {
+          enhancedError = '请检查OpenAI API配置';
+        }
+
+        const info = ErrorHandler.handleError(fallbackError, 'handleFindDuplicateTags');
+        throw new Error(enhancedError);
+      }
     }
   }
 
@@ -422,7 +469,7 @@ class BackgroundManager {
   }
 
   /**
-   * 处理 AI 标签体系审计请求
+   * 🔧 处理 AI 标签体系审计请求（全局AI重构版）
    */
   async handleAnalyzeTagSystem(_data) {
     try {
@@ -439,24 +486,111 @@ class BackgroundManager {
         throw new Error('未提供标签列表，且无可用缓存');
       }
 
-      // 缓存命中
-      const cachedAudit = await CacheManager.getCachedTagAudit(tags, options);
-      if (cachedAudit) return { source: 'cache', ...cachedAudit };
+      console.log('[BG] 标签体系审计 - 使用全局AI分析');
 
-      // 执行AI审计
-      const audit = await OpenAIService.getTagAuditAnalysis(tags, tagStats || [], {
+      // 🔧 使用全局AI分析，根据标签数量调整参数
+      const analysisParams = {
         topN: options.topN || 100,
-        maxTokens: options.maxTokens || 3500,
-        temperature: options.temperature || 0.25
+        maxTagsPerBatch: options.maxTagsPerBatch || 150,
+        maxTokens: options.maxTokens || 6000,
+        temperature: options.temperature || 0.2
+      };
+
+      // 🔧 当标签数量过多时，自动调整参数以提高成功率
+      if (tags.length > 150) {
+        analysisParams.maxTagsPerBatch = Math.min(100, analysisParams.maxTagsPerBatch);
+        analysisParams.maxTokens = Math.min(4000, analysisParams.maxTokens);
+        console.log('[BG] 标签数量较多，调整分析参数:', analysisParams);
+      }
+
+      const globalResult = await OpenAIService.analyzeTagSystemGlobally(tags, tagStats || [], analysisParams);
+
+      // 🔧 转换为审计格式
+      const validClusters = (globalResult.clusters || []).map(cluster => ({
+        tags: cluster.items || [],
+        name: cluster.center || cluster.name || '相似标签组',
+        theme: cluster.center || cluster.theme,
+        rationale: cluster.reason || '这些标签在语义上相关',
+        similarity: cluster.similarity || 0.8,
+        confidence: cluster.confidence || 0.8
+      })).filter(cluster => cluster.tags.length > 0);
+
+      const audit = {
+        healthScore: globalResult.healthScore,
+        healthAnalysis: globalResult.healthAnalysis,
+        duplicateGroups: globalResult.duplicateGroups,
+        qualityIssues: globalResult.duplicateGroups.map(group => ({
+          issue: `重复标签组: ${group.type}`,
+          tags: group.tags,
+          description: group.reason,
+          suggestion: `建议保留: ${group.primaryTag}`
+        })),
+        statistics: globalResult.statistics,
+        clusters: validClusters,
+        // ⬇️ 补充四类建议，供前端UI显示
+        mergeSuggestions: globalResult.mergeSuggestions || [],
+        renameSuggestions: globalResult.renameSuggestions || [],
+        pruningSuggestions: globalResult.pruningSuggestions || [],
+        hierarchySuggestions: globalResult.hierarchySuggestions || [],
+        // 🔧 添加overview信息，确保UI正常显示
+        overview: {
+          totalTags: tags.length,
+          themes: validClusters.map(c => c.name).slice(0, 3),
+          notes: [`发现${validClusters.length}个标签聚类`, `检测到${globalResult.duplicateGroups.length}个重复组`]
+        }
+      };
+
+      console.log('[BG] 标签体系审计完成:', {
+        healthScore: audit.healthScore,
+        duplicateGroups: audit.duplicateGroups.length,
+        qualityIssues: audit.qualityIssues.length
       });
 
-      await CacheManager.cacheTagAudit(tags, audit, { topN: options.topN || 100 });
-      return { source: 'live', ...audit };
+      return {
+        source: 'global_ai_analysis',
+        ...audit
+      };
     } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleAnalyzeTagSystem');
-      throw new Error(info.message || 'AI 标签审计失败');
+      console.error('[BG] 全局体系审计失败，回退到传统方法:', error);
+
+      // 🔧 回退到传统AI审计方法
+      try {
+        const audit = await OpenAIService.getTagAuditAnalysis(tags, tagStats || [], {
+          topN: options.topN || 100,
+          maxTokens: options.maxTokens || 3500,
+          temperature: options.temperature || 0.25
+        });
+
+        // 🔧 为传统审计添加完整的UI所需字段
+        return {
+          source: 'fallback_audit',
+          ...audit,
+          clusters: audit.clusters || [], // 确保有clusters字段
+          overview: audit.overview || {
+            totalTags: tags.length,
+            themes: [],
+            notes: [`检测到${audit.duplicateGroups?.length || 0}个重复组`, `健康度评分: ${audit.healthScore || 0}分`]
+          }
+        };
+      } catch (fallbackError) {
+        // 🎯 增强错误信息，便于前端分类处理
+        let enhancedError = fallbackError?.message || 'AI 标签审计失败';
+
+        if (fallbackError?.message?.includes('fetch') || fallbackError?.message?.includes('network')) {
+          enhancedError = '网络连接失败，请检查网络设置';
+        } else if (fallbackError?.message?.includes('API') || fallbackError?.message?.includes('key')) {
+          enhancedError = '请检查OpenAI API配置';
+        } else if (fallbackError?.message?.includes('quota') || fallbackError?.message?.includes('limit')) {
+          enhancedError = 'API配额不足，请检查账户余额';
+        }
+
+        const info = ErrorHandler.handleError(fallbackError, 'handleAnalyzeTagSystem');
+        throw new Error(enhancedError);
+      }
     }
   }
+
+  // 聚类详细分析相关方法已删除
 
     /**
    * 处理API连接测试请求
@@ -658,61 +792,422 @@ class BackgroundManager {
   }
 
   /**
-   * 分析标签V2（MVP）：本地集群 + 健康度评分 + 统计
+   * 🔧 分析标签V2（全局AI重构版）：一次性完成所有分析
    */
   async handleAnalyzeTagsV2(data) {
     const startedAt = Date.now();
     try {
-      const { tags = [], options = {} } = data || {};
+      const { tags = [], tagStats = [], options = {} } = data || {};
       const opt = {
-        topN: Math.max(10, Math.min(200, parseInt(options.topN || 60))),
-        threshold: typeof options.threshold === 'number' ? options.threshold : 0.65,
-        algo: options.algo || 'local_v1'
+        topN: Math.max(10, Math.min(200, parseInt(options.topN || 100))),
+        mode: options.mode || 'global', // 🔧 默认使用全局模式
+        useGlobalAnalysis: options.useGlobalAnalysis !== false, // 🔧 默认启用全局分析
+        maxTagsPerBatch: options.maxTagsPerBatch || 150
       };
-      console.log('[BG][AnalyzeV2] request:', { count: Array.isArray(tags)? tags.length : 0, opt });
+
+      console.log('[BG][AnalyzeV2] 全局分析请求:', {
+        count: Array.isArray(tags) ? tags.length : 0,
+        opt
+      });
 
       // 1) 预处理与截断
       const take = Array.isArray(tags) ? tags.slice(0, opt.topN) : [];
+      const relevantStats = Array.isArray(tagStats) ?
+        tagStats.filter(stat => take.includes(stat.name)) : [];
 
-      // 2) 轻量聚类：按首字符做桶 + 局部二元组相似度
-      const buckets = new Map();
-      for (const t of take) {
-        const key = (t || '').toString().trim().charAt(0) || '#';
-        if (!buckets.has(key)) buckets.set(key, []);
-        buckets.get(key).push(t);
-      }
-      const clusters = [];
-      buckets.forEach(arr => {
-        if (!arr.length) return;
-        // 选第一个为中心，筛选 jaccard>=threshold
-        const center = arr[0];
-        const ok = arr.filter(x => {
-          try { return TagAnalyzer.jaccardSimilarity(center, x) >= opt.threshold; } catch { return false; }
+      let result;
+
+      // 2) 🔧 选择分析策略
+      if (opt.useGlobalAnalysis && take.length >= 5) {
+        console.log('[BG] 使用全局AI分析策略');
+
+        // 🔧 使用新的全局AI分析
+        const globalResult = await OpenAIService.analyzeTagSystemGlobally(take, relevantStats, {
+          maxTagsPerBatch: opt.maxTagsPerBatch,
+          maxTokens: 6000,
+          temperature: 0.2
         });
-        clusters.push({ center, items: Array.from(new Set(ok)) });
+
+        // 🔧 转换为兼容格式
+        result = {
+          clusters: globalResult.clusters || [],
+          health: {
+            score: globalResult.healthScore || 75,
+            analysis: globalResult.healthAnalysis || {},
+            issues: globalResult.duplicateGroups || []
+          },
+          stats: globalResult.statistics || {
+            total: take.length,
+            clusters: (globalResult.clusters || []).length,
+            avgClusterSize: 0
+          },
+          duplicateGroups: globalResult.duplicateGroups || [],
+          source: globalResult.source || 'global_ai_analysis'
+        };
+
+        console.log('[BG] 全局AI分析完成:', {
+          clustersFound: result.clusters.length,
+          duplicatesFound: result.duplicateGroups.length,
+          healthScore: result.health.score
+        });
+
+      } else {
+        console.log('[BG] 使用传统分析策略（标签数量不足或禁用全局分析）');
+
+        // 🔧 回退到传统分析方法
+        const clusters = await this.performEnhancedClustering(take, 0.8, 'fast');
+        const health = TagHealth.computeHealth(take, {});
+
+        result = {
+          clusters,
+          health,
+          stats: {
+            total: take.length,
+            clusters: clusters.length,
+            avgClusterSize: clusters.length ?
+              +(clusters.reduce((s, c) => s + c.items.length, 0) / clusters.length).toFixed(2) : 0
+          },
+          duplicateGroups: [],
+          source: 'traditional_analysis'
+        };
+      }
+
+      const elapsedMs = Date.now() - startedAt;
+      console.log('[BG][AnalyzeV2] 分析完成:', {
+        source: result.source,
+        elapsedMs,
+        healthScore: result.health.score
       });
-      clusters.sort((a,b)=> b.items.length - a.items.length);
-      const topClusters = clusters.slice(0, 12);
 
-      // 3) 健康度评分（MVP）
-      const health = TagHealth.computeHealth(take, {});
-
-      // 4) 汇总统计
-      const stats = {
-        total: take.length,
-        clusters: topClusters.length,
-        avgClusterSize: topClusters.length ? +(topClusters.reduce((s,c)=> s + c.items.length, 0)/topClusters.length).toFixed(2) : 0,
+      return {
+        ...result,
+        elapsedMs,
+        algorithm: 'global_ai_v1',
+        mode: opt.mode,
+        version: 'global-v1'
       };
 
-      const elapsedMs = Date.now() - startedAt;
-      console.log('[BG][AnalyzeV2] done:', { clusters: topClusters.length, elapsedMs, health: health.score });
-      return { clusters: topClusters, health, stats, elapsedMs, version: 'local-mvp-1' };
     } catch (error) {
       const elapsedMs = Date.now() - startedAt;
-      console.error('[BG][AnalyzeV2] failed:', error?.message, { elapsedMs });
+      console.error('[BG][AnalyzeV2] 全局分析失败:', error?.message, { elapsedMs });
+
+      // 🎯 增强错误信息，便于前端分类处理
+      let enhancedError = error?.message || '全局分析失败（V2）';
+
+      if (error?.message?.includes('fetch') || error?.message?.includes('network')) {
+        enhancedError = '网络连接失败，请检查网络设置';
+      } else if (error?.message?.includes('API') || error?.message?.includes('key') || error?.message?.includes('密钥')) {
+        enhancedError = '请检查OpenAI API配置';
+      } else if (error?.message?.includes('quota') || error?.message?.includes('limit')) {
+        enhancedError = 'API配额不足，请检查账户余额';
+      } else if (error?.message?.includes('model') || error?.message?.includes('模型')) {
+        enhancedError = 'AI模型访问失败，请稍后重试';
+      }
+
       const info = ErrorHandler.handleError(error, 'handleAnalyzeTagsV2');
-      throw new Error(info?.message || '分析失败（V2）');
+      throw new Error(enhancedError);
     }
+  }
+
+  /**
+   * 🔧 执行增强的聚类分析
+   */
+  async performEnhancedClustering(tags, threshold, mode) {
+
+    console.log(`[BG] performEnhancedClustering 被调用，模式: ${mode}, 标签数: ${tags.length}, 阈值: ${threshold}`);
+
+    if (mode === 'precise') {
+      // 🔧 精确模式：直接全量AI比较，不使用分桶
+      console.log(`[BG] 进入精确模式分支：对 ${tags.length} 个标签进行全量AI比较`);
+      return await this.performFullAIComparison(tags, threshold);
+    } else {
+      // 快速模式：使用分桶策略
+      console.log(`[BG] 进入快速模式分支：使用分桶策略`);
+      const buckets = this.createEnhancedBuckets(tags);
+      const clusters = [];
+
+      for (const [bucketKey, bucketTags] of buckets.entries()) {
+        if (bucketTags.length < 2) continue;
+        const bucketClusters = await this.analyzeBucketSimilarity(bucketTags, threshold, mode);
+        clusters.push(...bucketClusters);
+      }
+
+      clusters.sort((a, b) => b.items.length - a.items.length);
+      return clusters.slice(0, 12);
+    }
+  }
+
+  /**
+   * 🔧 精确模式：全量AI比较
+   */
+  async performFullAIComparison(tags, threshold) {
+    const clusters = [];
+    const processed = new Set();
+    let totalComparisons = 0;
+    let aiCalls = 0;
+
+    console.log(`[BG] 开始全量AI比较，标签数: ${tags.length}`);
+
+    for (let i = 0; i < tags.length; i++) {
+      const centerTag = tags[i];
+      if (processed.has(centerTag)) continue;
+
+      const similarTags = [centerTag];
+
+      for (let j = i + 1; j < tags.length; j++) {
+        const compareTag = tags[j];
+        if (processed.has(compareTag)) continue;
+
+        totalComparisons++;
+
+        // 直接使用AI进行语义比较
+        try {
+          console.log(`[BG] AI比较 ${totalComparisons}: "${centerTag}" vs "${compareTag}"`);
+          const semanticSimilarity = await TagAnalyzer.semanticSimilarity(centerTag, compareTag);
+          aiCalls++;
+
+          // 🔧 确保相似度是数字类型
+          const similarity = typeof semanticSimilarity === 'number' ? semanticSimilarity : parseFloat(semanticSimilarity) || 0;
+
+          console.log(`[BG] AI相似度结果: "${centerTag}" vs "${compareTag}" = ${similarity.toFixed(3)}`);
+
+          if (similarity >= 0.3) { // 低阈值，主要依赖AI判断
+            console.log(`[BG] AI发现相似标签: "${centerTag}" vs "${compareTag}", 相似度: ${similarity.toFixed(3)}`);
+            similarTags.push(compareTag);
+            processed.add(compareTag);
+          } else {
+            console.log(`[BG] AI判断不相似: "${centerTag}" vs "${compareTag}", 相似度: ${similarity.toFixed(3)} < 0.3`);
+          }
+        } catch (error) {
+          console.error(`[BG] AI比较失败: "${centerTag}" vs "${compareTag}":`, error.message);
+          console.error('[BG] AI比较错误详情:', error);
+        }
+      }
+
+      if (similarTags.length > 1) {
+        console.log(`[BG] 创建AI簇: 中心="${centerTag}", 包含 ${similarTags.length} 个标签`);
+        clusters.push({
+          center: centerTag,
+          items: Array.from(new Set(similarTags)),
+          similarity: 0.8, // AI模式固定高相似度
+          confidence: 0.9   // AI模式固定高置信度
+        });
+      }
+
+      processed.add(centerTag);
+    }
+
+    console.log(`[BG] 全量AI比较完成: 总比较 ${totalComparisons} 次, AI调用 ${aiCalls} 次, 生成 ${clusters.length} 个簇`);
+
+    // 添加AI调用成功率统计
+    const aiSuccessRate = totalComparisons > 0 ? (aiCalls / totalComparisons * 100).toFixed(1) : 0;
+    console.log(`[BG] AI调用成功率: ${aiSuccessRate}% (${aiCalls}/${totalComparisons})`);
+
+    if (aiCalls === 0 && totalComparisons > 0) {
+      console.error('[BG] ⚠️ 警告：所有AI调用都失败了，精确模式可能无法正常工作');
+    }
+
+    // 按簇大小排序
+    clusters.sort((a, b) => b.items.length - a.items.length);
+    return clusters.slice(0, 12);
+  }
+
+  /**
+   * 🔧 创建增强的分桶策略
+   */
+  createEnhancedBuckets(tags) {
+    const buckets = new Map();
+
+    for (const tag of tags) {
+      const normalizedTag = (tag || '').toString().trim();
+      if (!normalizedTag) continue;
+
+      // 多维度分桶：首字符 + 长度范围
+      const firstChar = normalizedTag.charAt(0).toLowerCase();
+      const lengthRange = Math.floor(normalizedTag.length / 3); // 按长度分组：0-2, 3-5, 6-8, ...
+      const bucketKey = `${firstChar}_${lengthRange}`;
+
+      if (!buckets.has(bucketKey)) {
+        buckets.set(bucketKey, []);
+      }
+      buckets.get(bucketKey).push(tag);
+    }
+
+    return buckets;
+  }
+
+  /**
+   * 🔧 分析桶内标签相似度
+   */
+  async analyzeBucketSimilarity(bucketTags, threshold, mode) {
+    const clusters = [];
+    const processed = new Set();
+    let totalComparisons = 0;
+    let validComparisons = 0;
+
+    console.log(`[BG] 分析桶内 ${bucketTags.length} 个标签，模式: ${mode}, 阈值: ${threshold}`);
+
+    for (let i = 0; i < bucketTags.length; i++) {
+      const centerTag = bucketTags[i];
+      if (processed.has(centerTag)) continue;
+
+      const similarTags = [centerTag];
+
+      for (let j = i + 1; j < bucketTags.length; j++) {
+        const compareTag = bucketTags[j];
+        if (processed.has(compareTag)) continue;
+
+        totalComparisons++;
+
+        // 🔧 精确模式跳过预筛选，直接使用AI
+        if (mode === 'fast') {
+          // 快速模式：使用长度预筛选
+          if (this.isLengthDifferenceTooBig(centerTag, compareTag)) {
+            console.log(`[BG] 快速模式：跳过长度差异过大的标签对: "${centerTag}" vs "${compareTag}"`);
+            continue;
+          }
+        }
+
+        validComparisons++;
+
+        // 计算相似度
+        const similarity = await this.calculateEnhancedSimilarity(centerTag, compareTag, mode);
+
+        // 🔧 精确模式使用更低的阈值，主要依赖AI判断
+        const effectiveThreshold = mode === 'precise' ? 0.3 : threshold;
+
+        if (similarity >= effectiveThreshold) {
+          console.log(`[BG] 发现相似标签对: "${centerTag}" vs "${compareTag}", 相似度: ${similarity.toFixed(3)} (阈值: ${effectiveThreshold})`);
+          similarTags.push(compareTag);
+          processed.add(compareTag);
+        }
+      }
+
+      // 只有真正有多个相似标签时才创建簇
+      if (similarTags.length > 1) {
+        console.log(`[BG] 创建簇: 中心="${centerTag}", 包含 ${similarTags.length} 个标签`);
+        clusters.push({
+          center: centerTag,
+          items: Array.from(new Set(similarTags)),
+          similarity: 0.8, // 快速模式固定相似度
+          confidence: 0.8   // 快速模式固定置信度
+        });
+      }
+
+      processed.add(centerTag);
+    }
+
+    console.log(`[BG] 桶分析完成: 总比较 ${totalComparisons} 次, 有效比较 ${validComparisons} 次, 生成 ${clusters.length} 个簇`);
+    return clusters;
+  }
+
+  /**
+   * 🔧 检查长度差异是否过大
+   */
+  isLengthDifferenceTooBig(tag1, tag2) {
+    const len1 = tag1.length;
+    const len2 = tag2.length;
+    const maxLen = Math.max(len1, len2);
+    const minLen = Math.min(len1, len2);
+
+    // 如果长度差异超过50%，认为不太可能是相似标签
+    return (maxLen - minLen) / maxLen > 0.5;
+  }
+
+  /**
+   * 🔧 计算增强的相似度
+   */
+  async calculateEnhancedSimilarity(tag1, tag2, mode) {
+    try {
+      // 字符相似度（总是计算）
+      const charSimilarity = TagAnalyzer.jaccardSimilarity(tag1, tag2);
+
+      if (mode === 'fast') {
+        return charSimilarity;
+      }
+
+      // 精确模式：主要使用AI语义相似度
+      if (mode === 'precise') {
+        console.log(`[BG] 精确模式：直接使用AI计算 "${tag1}" vs "${tag2}" 的语义相似度`);
+
+        try {
+          const rawSimilarity = await TagAnalyzer.semanticSimilarity(tag1, tag2);
+          // 🔧 确保相似度是数字类型
+          const semanticSimilarity = typeof rawSimilarity === 'number' ? rawSimilarity : parseFloat(rawSimilarity) || 0;
+
+          // 🔧 精确模式主要依赖AI，字符相似度只作为参考
+          const combinedScore = semanticSimilarity * 0.8 + charSimilarity * 0.2;
+          console.log(`[BG] AI语义相似度: ${semanticSimilarity.toFixed(3)}, 字符相似度: ${charSimilarity.toFixed(3)}, 最终得分: ${combinedScore.toFixed(3)}`);
+
+          // 验证AI结果的合理性
+          if (semanticSimilarity === 0 && charSimilarity > 0.7) {
+            console.warn(`[BG] AI可能失效: 字符相似度${charSimilarity.toFixed(3)}但AI返回0，使用字符相似度`);
+            return charSimilarity;
+          }
+
+          return combinedScore;
+        } catch (error) {
+          console.error('[BG] AI语义相似度计算失败:', error);
+          console.error('[BG] 错误详情:', {
+            tag1,
+            tag2,
+            charSimilarity: charSimilarity.toFixed(3),
+            errorMessage: error.message
+          });
+          console.warn('[BG] 回退到字符相似度:', charSimilarity.toFixed(3));
+          return charSimilarity;
+        }
+      }
+
+      return charSimilarity;
+    } catch (error) {
+      console.warn('[BG] 相似度计算失败:', error.message);
+      return 0;
+    }
+  }
+
+  /**
+   * 🔧 计算组相似度
+   */
+  async calculateGroupSimilarity(tags, mode) {
+    if (tags.length < 2) return 1.0;
+
+    let totalSimilarity = 0;
+    let pairCount = 0;
+
+    for (let i = 0; i < tags.length; i++) {
+      for (let j = i + 1; j < tags.length; j++) {
+        const similarity = await this.calculateEnhancedSimilarity(tags[i], tags[j], mode);
+        totalSimilarity += similarity;
+        pairCount++;
+      }
+    }
+
+    return pairCount > 0 ? totalSimilarity / pairCount : 0;
+  }
+
+  /**
+   * 🔧 计算置信度
+   */
+  calculateConfidence(tags, mode) {
+    const avgLength = tags.reduce((sum, tag) => sum + tag.length, 0) / tags.length;
+    const lengthVariance = tags.reduce((sum, tag) => sum + Math.pow(tag.length - avgLength, 2), 0) / tags.length;
+
+    // 基础置信度
+    let confidence = 0.5;
+
+    // 标签数量越多，置信度越高
+    confidence += Math.min(0.3, tags.length * 0.1);
+
+    // 长度方差越小，置信度越高
+    confidence += Math.max(0, 0.2 - lengthVariance * 0.05);
+
+    // 精确模式置信度更高
+    if (mode === 'precise') {
+      confidence += 0.1;
+    }
+
+    return Math.min(1.0, Math.max(0.1, confidence));
   }
 
   /**
@@ -739,79 +1234,85 @@ class BackgroundManager {
     }
   }
 
-
   /**
-   * 治理队列：读取队列
+   * 重复标签检测（重构版）
    */
-  async handleQueueGet(_data) {
+  async handleDetectDuplicateTags(data) {
+    const startedAt = Date.now();
     try {
-      return GovernanceQueue.getQueue();
+      const { tags = [], options = {} } = data || {};
+      const take = Array.isArray(tags) ? tags.slice(0, Math.max(10, Math.min(200, parseInt(options.topN || 100)))) : [];
+
+      console.log('[BG][DuplicateDetection] 开始重复标签检测:', {
+        tagsCount: take.length,
+        threshold: options.threshold || 0.8
+      });
+
+      // 使用新的重复检测API
+      const result = await OpenAIService.detectDuplicateTags(take, {
+        threshold: options.threshold || 0.8,
+        maxTokens: options.maxTokens || 3000
+      });
+
+      const elapsedMs = Date.now() - startedAt;
+      console.log('[BG][DuplicateDetection] 检测完成:', {
+        duplicateGroups: result.duplicateGroups.length,
+        healthScore: result.healthScore,
+        elapsedMs
+      });
+
+      return {
+        ...result,
+        elapsedMs,
+        version: 'duplicate-detection-v1'
+      };
     } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleQueueGet');
-      throw new Error(info?.message || '获取治理队列失败');
+      const elapsedMs = Date.now() - startedAt;
+      console.error('[BG][DuplicateDetection] 检测失败:', error?.message, { elapsedMs });
+      const info = ErrorHandler.handleError(error, 'handleDetectDuplicateTags');
+      throw new Error(info?.message || '重复标签检测失败');
     }
   }
 
-  /**
-   * 治理队列：清空队列
-   */
-  async handleQueueClear(_data) {
-    try {
-      return GovernanceQueue.clear();
-    } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleQueueClear');
-      throw new Error(info?.message || '清空治理队列失败');
-    }
-  }
+
+  // 治理队列相关方法已删除
 
   /**
-   * 治理队列：入队一个操作
+   * 清理标签缓存
    */
-  async handleQueueEnqueue(data) {
+  async handleClearTagCache(_data) {
     try {
-      const type = (data && data.type) || (data && data.operation) || '';
-      const payload = (data && data.payload) || {};
-      if (!type) throw new Error('缺少操作类型');
-      return GovernanceQueue.enqueue({ type, payload });
-    } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleQueueEnqueue');
-      throw new Error(info?.message || '加入治理操作失败');
-    }
-  }
+      console.log('[BG] 开始清理标签缓存...');
 
-  /**
-   * 治理队列：预览应用后的效果
-   */
-  async handleQueuePreview(_data) {
-    try {
-      return await GovernanceQueue.preview();
-    } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleQueuePreview');
-      throw new Error(info?.message || '预览治理操作失败');
-    }
-  }
+      // 清理Chrome存储中的标签相关缓存
+      const tagCacheKeys = [
+        'flomo_user_tags',
+        'flomo_tag_library_v2',
+        'flomo_tag_library_backup',
+        'cache_user_tags'
+      ];
 
-  /**
-   * 治理队列：应用操作
-   */
-  async handleQueueApply(_data) {
-    try {
-      return await GovernanceQueue.apply();
-    } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleQueueApply');
-      throw new Error(info?.message || '应用治理操作失败');
-    }
-  }
+      await chrome.storage.local.remove(tagCacheKeys);
+      console.log('[BG] Chrome存储标签缓存已清理');
 
-  /**
-   * 治理队列：撤销上次应用
-   */
-  async handleQueueUndo(_data) {
-    try {
-      return await GovernanceQueue.undo();
+      // 清理CacheManager的缓存
+      if (typeof CacheManager !== 'undefined' && CacheManager.clearAllCache) {
+        await CacheManager.clearAllCache();
+        console.log('[BG] CacheManager缓存已清理');
+      }
+
+      return {
+        success: true,
+        message: '标签缓存清理完成',
+        clearedKeys: tagCacheKeys
+      };
+
     } catch (error) {
-      const info = ErrorHandler.handleError(error, 'handleQueueUndo');
-      throw new Error(info?.message || '撤销治理操作失败');
+      console.error('[BG] 清理标签缓存失败:', error);
+      return {
+        success: false,
+        error: error.message
+      };
     }
   }
 

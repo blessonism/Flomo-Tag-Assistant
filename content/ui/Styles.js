@@ -1653,71 +1653,7 @@ window.FlomoUI.Styles = class Styles {
         min-height: auto !important;
       }
 
-      /* 治理队列样式 */
-      .govern-queue {
-        background: rgba(255,193,7,.1);
-        border: 1px solid rgba(255,193,7,.3);
-        border-radius: 8px;
-        padding: 12px;
-        margin: 12px 0;
-      }
-
-      .queue-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 8px;
-      }
-
-      .queue-title {
-        font-weight: 600;
-        color: #856404;
-      }
-
-      .queue-stats {
-        font-size: 12px;
-        color: #856404;
-        opacity: 0.8;
-      }
-
-      .queue-items {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-      .queue-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 6px 8px;
-        background: rgba(255,255,255,.6);
-        border-radius: 6px;
-        font-size: 13px;
-      }
-
-      .queue-item-tags {
-        display: flex;
-        gap: 4px;
-        flex-wrap: wrap;
-      }
-
-      .queue-item-tag {
-        background: rgba(255,193,7,.2);
-        color: #856404;
-        padding: 1px 4px;
-        border-radius: 4px;
-        font-size: 11px;
-      }
-
-      .queue-item-actions {
-        display: flex;
-        gap: 4px;
-      }
-
-      .queue-item-actions button {
-        padding: 2px 6px;
-        font-size: 10px;
+      /* 治理队列样式已删除 */
         border-radius: 4px;
         border: none;
         cursor: pointer;

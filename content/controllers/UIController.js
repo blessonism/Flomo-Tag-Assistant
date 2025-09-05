@@ -142,8 +142,10 @@ window.FlomoUI.UIController = class UIController {
         this.handleAnalyzeTags();
       });
 
-      this.components.panel.addEventListener('dedupe:analyze-v2', () => {
-        this.handleAnalyzeTagsV2();
+      this.components.panel.addEventListener('dedupe:analyze-v2', (e) => {
+        const mode = e.detail?.mode || 'fast';
+        console.log('[UIController] 接收到分析事件，detail:', e.detail, '解析的模式:', mode);
+        this.handleAnalyzeTagsV2(mode);
       });
 
       // 监听批量操作相关事件
@@ -673,9 +675,13 @@ window.FlomoUI.UIController = class UIController {
     const showMessage = (index) => {
       if (index >= messages.length) return;
 
-      // 显示当前消息，使用更长的持续时间以实现重叠效果
-      const toast = window.FlomoUI?.Toast?.info(messages[index], 3000);
-      if (toast) {
+      // 只有最后一条消息（生成专业审计报告）持久显示，其他消息正常消失
+      const isLastMessage = index === messages.length - 1;
+      const duration = isLastMessage ? 0 : 3000; // 最后一条持久显示，其他3秒消失
+
+      const toast = window.FlomoUI?.Toast?.info(messages[index], duration);
+      if (toast && isLastMessage) {
+        // 只有最后一条消息需要手动清理，所以只存储最后一条
         activeAuditToasts.push(toast);
       }
 
@@ -781,30 +787,47 @@ window.FlomoUI.UIController = class UIController {
 
 
   /**
-   * 处理AI审计
+   * 处理AI审计（重构版）
    */
   static async handleAuditTags() {
-    console.log('[UIController] handleAuditTags 方法被调用');
+    console.log('[UIController] handleAuditTags 方法被调用（重构版）');
 
     try {
-      // 🎨 显示智能加载状态 - 学习智能推荐的Toast机制
+      // 🎨 显示智能加载状态
       const clearAuditToasts = this.showAuditIntelligentLoadingState();
-      console.log('[UIController] 开始AI审计流程');
+      console.log('[UIController] 开始AI标签健康度分析流程');
 
-      // 获取所有标签 - 使用多种方式确保获取成功
+      // 🔧 优先使用标签库数据（最准确的数据源）
       let tags = [];
       let tagCounts = [];
 
-      // 方式1：使用DOMManager（推荐）
+      // 方式1：使用标签库数据（推荐）
       try {
-        tags = window.DOMManager?.extractAllUserTags() || [];
-        tagCounts = window.DOMManager?.extractAllUserTagsWithCount() || [];
-        console.log('[UIController] DOMManager获取标签:', tags.length, '个');
-        if (tags.length > 0) {
-          console.log('[UIController] DOMManager获取的标签:', tags.slice(0, 5));
+        if (window.tagLibManager?.library?.tags) {
+          const libraryTags = window.tagLibManager.library.tags;
+          tags = libraryTags.map(tag => tag.name);
+          tagCounts = libraryTags.map(tag => ({
+            name: tag.name,
+            count: tag.count || 0
+          }));
+          console.log('[UIController] 标签库获取标签:', tags.length, '个');
+          if (tags.length > 0) {
+            console.log('[UIController] 标签库获取的标签:', tags.slice(0, 5));
+          }
         }
       } catch (error) {
-        console.warn('[UIController] DOMManager获取标签失败:', error);
+        console.warn('[UIController] 标签库获取标签失败:', error);
+      }
+
+      // 方式2：备用DOMManager
+      if (tags.length === 0) {
+        try {
+          tags = window.DOMManager?.extractAllUserTags() || [];
+          tagCounts = window.DOMManager?.extractAllUserTagsWithCount() || [];
+          console.log('[UIController] DOMManager备用获取标签:', tags.length, '个');
+        } catch (error) {
+          console.warn('[UIController] DOMManager获取标签失败:', error);
+        }
       }
 
       // 方式2：如果DOMManager失败，直接使用TagExtractor
@@ -872,19 +895,33 @@ window.FlomoUI.UIController = class UIController {
 
       console.log('[UIController] AI审计将使用', tags.length, '个标签:', tags.slice(0, 10));
 
-      // 调用后端AI审计服务 - 使用超时保护
+      // 🔧 智能标签数量控制
+      let analysisOptions = {
+        topN: Math.min(tags.length, 80), // 🔧 减少分析数量，提高成功率
+        maxTokens: 4000, // 🔧 增加token数量
+        temperature: 0.2, // 🔧 降低温度，提高一致性
+        maxTagsPerBatch: 100 // 🔧 控制批处理大小
+      };
+
+      // 🔧 根据标签数量调整策略
+      if (tags.length > 200) {
+        analysisOptions.topN = 60;
+        analysisOptions.maxTagsPerBatch = 80;
+        window.FlomoUI?.Toast?.info('📊 标签数量较多，将采用分批分析策略', 3000);
+      } else if (tags.length > 100) {
+        analysisOptions.topN = 70;
+        analysisOptions.maxTagsPerBatch = 90;
+      }
+
+      // 调用后端AI审计服务 - 使用更长的超时保护
       const response = await this.sendMessageWithTimeout({
         type: 'ANALYZE_TAG_SYSTEM',
         data: {
           tags,
           tagStats: tagCounts,
-          options: {
-            topN: 100,
-            maxTokens: 3500,
-            temperature: 0.25
-          }
+          options: analysisOptions
         }
-      }, 60000); // AI审计可能需要更长时间，设置60秒超时
+      }, 120000); // 🔧 增加到120秒超时，给AI更多处理时间
 
       if (response && response.success !== false) {
         // 提取实际的审计数据 - 支持新旧格式
@@ -892,54 +929,57 @@ window.FlomoUI.UIController = class UIController {
         console.log('[UIController] 即将调用 displayAuditResults，数据:', auditData);
         this.displayAuditResults(auditData);
         
-        // 关闭进度提示，然后显示完成提示
-        if (window.FlomoUI?.Toast?.clearAll) {
-          window.FlomoUI.Toast.clearAll(); // 清除所有当前toast
-        } else {
-          // 备用方案：手动移除持久性toast
-          document.querySelectorAll('.flomo-toast').forEach(toast => {
-            if (toast.textContent?.includes('AI审计进行中')) {
-              toast.remove();
-            }
-          });
-        }
-
-        // 🧹 清理智能加载状态Toast
+        // 🧹 清理智能加载状态Toast（只清理最后一条持久显示的Toast）
         if (typeof clearAuditToasts === 'function') {
           clearAuditToasts();
         }
 
+        // 备用方案：手动移除"生成专业审计报告"的持久Toast
+        document.querySelectorAll('.flomo-toast').forEach(toast => {
+          if (toast.textContent?.includes('生成专业审计报告')) {
+            toast.remove();
+          }
+        });
+
+        // 稍微延迟显示成功提示，确保进度Toast已被清理
         setTimeout(() => {
-          window.FlomoUI?.Toast?.success('AI审计完成 ✨', 1000);
-        }, 200);
+          window.FlomoUI?.Toast?.success('AI审计完成 ✨', 3000);
+        }, 300);
       } else {
         // 处理API频率限制等业务错误
         const errorMsg = response?.error || 'AI审计失败';
-        
-        // 对于API频率限制，给出友好提示
-        if (errorMsg.includes('频繁') || errorMsg.includes('rate limit')) {
-          this.showToast('AI服务繁忙，请稍后再试', 'warning');
-          throw new Error(errorMsg);
+
+        // 🔧 增强错误处理和用户提示
+        if (errorMsg.includes('超时') || errorMsg.includes('timeout')) {
+          window.FlomoUI?.Toast?.warning('⏰ AI分析超时，建议减少标签数量或稍后重试', 6000);
+        } else if (errorMsg.includes('频繁') || errorMsg.includes('rate limit')) {
+          window.FlomoUI?.Toast?.warning('🚦 AI服务繁忙，请稍后再试', 4000);
+        } else if (errorMsg.includes('网络') || errorMsg.includes('network')) {
+          window.FlomoUI?.Toast?.warning('🌐 网络连接问题，请检查网络设置', 5000);
+        } else {
+          window.FlomoUI?.Toast?.error(`❌ AI审计失败: ${errorMsg}`, 5000);
         }
-        
+
         throw new Error(errorMsg);
       }
     } catch (error) {
-      // 🧹 清理智能加载状态Toast
+      // 🧹 清理智能加载状态Toast（只清理最后一条持久显示的Toast）
       if (typeof clearAuditToasts === 'function') {
         clearAuditToasts();
-      } else {
-        // 备用方案：清除所有Toast
-        if (window.FlomoUI?.Toast?.clearAll) {
-          window.FlomoUI.Toast.clearAll();
-        }
       }
-      
+
+      // 备用方案：手动移除"生成专业审计报告"的持久Toast
+      document.querySelectorAll('.flomo-toast').forEach(toast => {
+        if (toast.textContent?.includes('生成专业审计报告')) {
+          toast.remove();
+        }
+      });
+
       console.error('AI审计失败:', error);
-      
+
       // 延迟显示错误提示，确保进度toast已被清理
       setTimeout(() => {
-        window.FlomoUI?.Toast?.error('AI审计失败: ' + error.message);
+        window.FlomoUI?.Toast?.error('AI审计失败: ' + error.message, 5000);
       }, 200);
     }
   }
@@ -949,6 +989,9 @@ window.FlomoUI.UIController = class UIController {
    */
   static async handleAnalyzeTags() {
     try {
+      // 🎯 开始分析提示
+      window.FlomoUI?.Toast?.info('🔍 开始分析标签...', 4000);
+
       // 使用多种方式获取标签
       let tags = window.FlomoDOM?.TagExtractor?.extractAllUserTags() || [];
 
@@ -962,10 +1005,15 @@ window.FlomoUI.UIController = class UIController {
       }
 
       if (tags.length === 0) {
-        window.FlomoUI?.Toast?.warning('未找到任何标签');
+        window.FlomoUI?.Toast?.warning('⚠️ 未找到任何标签，请确保页面已加载完成', 6000);
         return;
       }
 
+      // 渐进式延迟
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // 🎯 AI分析阶段提示（延长显示时间）
+      window.FlomoUI?.Toast?.info(`🤖 AI正在分析${tags.length}个标签...`, 8000);
       console.log('分析标签数量:', tags.length);
 
       const response = await this.sendMessageWithTimeout({
@@ -974,6 +1022,7 @@ window.FlomoUI.UIController = class UIController {
       }, 30000);
 
       if (response.success) {
+
         // 确保数据包含KPI所需的完整信息
         const analysisData = {
           ...response.data,
@@ -981,30 +1030,57 @@ window.FlomoUI.UIController = class UIController {
           healthInfo: response.data.healthInfo || { score: Math.max(0, 100 - (response.data.clusters?.length || 0) * 2) }
         };
         this.displayAnalysisResults(analysisData);
+
+        // 🎯 成功完成提示（延长显示时间）
+        const clusterCount = response.data.clusters?.length || 0;
+        setTimeout(() => {
+          if (clusterCount > 0) {
+            window.FlomoUI?.Toast?.success(`🎉 分析完成，发现${clusterCount}个相似标签组`, 6000);
+          } else {
+            window.FlomoUI?.Toast?.success('✅ 分析完成，标签体系良好', 5000);
+          }
+        }, 200);
       } else {
         throw new Error(response.error || '分析失败');
       }
     } catch (error) {
+
       console.error('分析标签失败:', error);
-      window.FlomoUI?.Toast?.error('分析标签失败: ' + error.message);
+
+      // 🎯 错误分类处理（延长显示时间）
+      let errorMsg = '';
+      const errorMessage = error.message || '';
+
+      if (errorMessage.includes('网络') || errorMessage.includes('timeout') || errorMessage.includes('fetch')) {
+        errorMsg = '🌐 网络连接失败，请检查网络设置';
+      } else if (errorMessage.includes('API') || errorMessage.includes('密钥') || errorMessage.includes('key')) {
+        errorMsg = '🔑 请检查OpenAI API配置';
+      } else {
+        errorMsg = `❌ 分析标签失败: ${errorMessage}`;
+      }
+
+      window.FlomoUI?.Toast?.error(errorMsg, 8000);
     }
   }
 
   /**
-   * 处理分析标签（新）
+   * 重复标签检测（重构版）
    */
-  static async handleAnalyzeTagsV2() {
+  static async handleDetectDuplicateTags(options = {}) {
     try {
-      // 使用多种方式获取标签
-      let tags = window.FlomoDOM?.TagExtractor?.extractAllUserTags() || [];
+      console.log('[UIController] 开始重复标签检测');
 
-      // 如果第一种方式失败，尝试其他方式
-      if (tags.length === 0) {
-        tags = window.DOMManager?.extractAllUserTags() || [];
-      }
+      // 显示加载状态
+      window.FlomoUI?.Toast?.info('🔍 正在检测重复标签...');
 
-      if (tags.length === 0 && window.tagLibManager?.library?.tags) {
+      // 获取标签数据
+      let tags = [];
+      if (window.tagLibManager?.library?.tags) {
         tags = window.tagLibManager.library.tags.map(tag => tag.name);
+        console.log(`[UIController] 使用标签库数据: ${tags.length} 个标签`);
+      } else if (window.DOMManager?.extractAllUserTags) {
+        tags = window.DOMManager.extractAllUserTags() || [];
+        console.log(`[UIController] 使用DOM提取数据: ${tags.length} 个标签`);
       }
 
       if (tags.length === 0) {
@@ -1012,28 +1088,390 @@ window.FlomoUI.UIController = class UIController {
         return;
       }
 
-      console.log('分析标签V2数量:', tags.length);
+      if (tags.length < 2) {
+        window.FlomoUI?.Toast?.info('标签数量太少，无需检测重复');
+        return;
+      }
 
-      // 使用超时保护的消息发送，避免Service Worker死掉时无限等待
+      // 调用后端重复检测API
+      const response = await this.sendMessageWithTimeout({
+        type: 'DETECT_DUPLICATE_TAGS',
+        data: {
+          tags,
+          options: {
+            threshold: options.threshold || 0.8,
+            topN: Math.min(tags.length, 100)
+          }
+        }
+      }, 60000);
+
+      if (response?.success && response?.data) {
+        const result = response.data;
+        console.log('[UIController] 重复标签检测完成:', result);
+
+        // 显示结果
+        this.displayDuplicateDetectionResults(result);
+
+        window.FlomoUI?.Toast?.success(`✅ 检测完成！发现 ${result.duplicateGroups?.length || 0} 组重复标签`);
+      } else {
+        throw new Error(response?.error || '重复标签检测失败');
+      }
+
+    } catch (error) {
+      console.error('[UIController] 重复标签检测失败:', error);
+      window.FlomoUI?.Toast?.error(`❌ 检测失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 显示重复标签检测结果
+   */
+  static displayDuplicateDetectionResults(result) {
+    try {
+      const { duplicateGroups, healthScore, summary } = result;
+
+      // 构建结果HTML
+      let html = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6;">
+          <div style="margin-bottom: 20px; text-align: center;">
+            <h3 style="margin: 0 0 10px 0; color: #333;">标签健康度评分</h3>
+            <div style="font-size: 36px; font-weight: bold; color: ${this.getHealthScoreColor(healthScore)};">
+              ${healthScore}/100
+            </div>
+            <div style="font-size: 14px; color: #666; margin-top: 5px;">
+              ${this.getHealthScoreText(healthScore)}
+            </div>
+          </div>
+
+          <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <h4 style="margin: 0 0 10px 0; color: #333;">检测摘要</h4>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 14px;">
+              <div>总标签数: <strong>${summary.totalTags}</strong></div>
+              <div>重复组数: <strong>${summary.duplicateGroups || 0}</strong></div>
+              <div>重复标签: <strong>${summary.duplicateTags || 0}</strong></div>
+              <div>清洁标签: <strong>${summary.cleanTags || summary.totalTags}</strong></div>
+            </div>
+          </div>
+      `;
+
+      if (duplicateGroups && duplicateGroups.length > 0) {
+        html += `
+          <div>
+            <h4 style="margin: 0 0 15px 0; color: #333;">重复标签组 (${duplicateGroups.length}组)</h4>
+        `;
+
+        duplicateGroups.forEach((group, index) => {
+          const confidencePercent = Math.round((group.confidence || 0) * 100);
+          html += `
+            <div style="
+              border: 1px solid #e1e5e9;
+              border-radius: 8px;
+              padding: 15px;
+              margin-bottom: 12px;
+              background: white;
+            ">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-weight: bold; color: #333;">#${index + 1}</span>
+                <div style="display: flex; gap: 10px; font-size: 12px;">
+                  <span style="
+                    background: ${this.getConfidenceColor(group.confidence)};
+                    color: white;
+                    padding: 2px 8px;
+                    border-radius: 12px;
+                  ">置信度: ${confidencePercent}%</span>
+                  <span style="
+                    background: #6c757d;
+                    color: white;
+                    padding: 2px 8px;
+                    border-radius: 12px;
+                  ">${this.getDuplicateTypeText(group.type)}</span>
+                </div>
+              </div>
+
+              <div style="margin-bottom: 8px;">
+                <strong style="color: #30CF79;">建议保留:</strong>
+                <span style="
+                  background: #f0fdf4;
+                  color: #166534;
+                  padding: 2px 8px;
+                  border-radius: 4px;
+                  font-family: monospace;
+                  border: 1px solid #30CF79;
+                ">${group.primaryTag}</span>
+              </div>
+
+              <div style="margin-bottom: 8px;">
+                <strong style="color: #dc3545;">重复标签:</strong>
+                ${(group.duplicates || []).map(tag => `
+                  <span style="
+                    background: #f8d7da;
+                    color: #721c24;
+                    padding: 2px 8px;
+                    border-radius: 4px;
+                    font-family: monospace;
+                    margin-right: 5px;
+                  ">${tag}</span>
+                `).join('')}
+              </div>
+
+              <div style="font-size: 14px; color: #666; margin-bottom: 8px;">
+                <strong>原因:</strong> ${group.reason || '未知'}
+              </div>
+
+              <div style="
+                background: ${this.getActionColor(group.action)};
+                color: white;
+                padding: 4px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+                display: inline-block;
+              ">
+                ${group.action || '人工审核'}
+              </div>
+            </div>
+          `;
+        });
+
+        html += `</div>`;
+      } else {
+        html += `
+          <div style="
+            text-align: center;
+            padding: 40px;
+            background: #d4edda;
+            border-radius: 8px;
+            color: #155724;
+          ">
+            <div style="font-size: 48px; margin-bottom: 10px;">🎉</div>
+            <h4 style="margin: 0;">未发现重复标签</h4>
+            <p style="margin: 5px 0 0 0;">您的标签体系很健康！</p>
+          </div>
+        `;
+      }
+
+      html += `</div>`;
+
+      // 显示结果
+      if (window.FlomoUI?.Modal) {
+        window.FlomoUI.Modal.show({
+          title: '重复标签检测结果',
+          content: html,
+          size: 'large'
+        });
+      } else {
+        console.log('[UIController] 重复标签检测结果HTML:', html);
+        // 如果没有Modal，可以考虑其他显示方式
+        alert('重复标签检测完成，请查看控制台输出');
+      }
+
+    } catch (error) {
+      console.error('[UIController] 显示检测结果失败:', error);
+    }
+  }
+
+  /**
+   * 获取健康度评分颜色
+   */
+  static getHealthScoreColor(score) {
+    if (score >= 90) return '#30CF79';  // 指定的绿色
+    if (score >= 80) return '#A3E3C4';  // 稍浅的绿色
+    if (score >= 70) return '#ffc107';  // 黄色
+    if (score >= 60) return '#fd7e14';  // 橙色
+    return '#dc3545';                   // 红色
+  }
+
+  /**
+   * 获取健康度评分文本
+   */
+  static getHealthScoreText(score) {
+    if (score >= 90) return '优秀 - 标签体系非常健康';
+    if (score >= 80) return '良好 - 有少量优化空间';
+    if (score >= 70) return '一般 - 存在一些问题';
+    if (score >= 60) return '较差 - 需要整理';
+    return '混乱 - 急需重构';
+  }
+
+  /**
+   * 获取置信度颜色
+   */
+  static getConfidenceColor(confidence) {
+    const conf = confidence || 0;
+    if (conf >= 0.9) return '#30CF79';  // 指定的绿色
+    if (conf >= 0.8) return '#A3E3C4';  // 稍浅的绿色
+    if (conf >= 0.7) return '#ffc107';  // 黄色
+    return '#dc3545';                   // 红色
+  }
+
+  /**
+   * 获取操作颜色
+   */
+  static getActionColor(action) {
+    if (action === '立即合并') return '#dc3545';
+    if (action === '建议合并') return '#ffc107';
+    return '#6c757d';
+  }
+
+  /**
+   * 获取重复类型文本
+   */
+  static getDuplicateTypeText(type) {
+    const typeMap = {
+      'exact': '完全重复',
+      'semantic': '语义重复',
+      'variant': '拼写变体'
+    };
+    return typeMap[type] || '未知类型';
+  }
+
+  /**
+   * 🔧 处理分析标签（增强版）
+   * @param {string} mode - 分析模式 ('fast' | 'precise')
+   */
+  static async handleAnalyzeTagsV2(mode = 'fast') {
+    try {
+      // 🎯 阶段1：开始分析
+      const modeText = mode === 'fast' ? '快速' : '精确';
+      window.FlomoUI?.Toast?.info(`🚀 开始分析标签...`, 4000);
+
+      // 渐进式延迟，让用户看到开始提示
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // 🎯 阶段2：数据提取
+      window.FlomoUI?.Toast?.info(`📊 正在提取标签数据...`, 5000);
+
+      let tags = [];
+      let extractionMethod = '';
+
+      // 优先使用标签库数据
+      if (window.tagLibManager?.library?.tags) {
+        tags = window.tagLibManager.library.tags.map(tag => tag.name);
+        extractionMethod = 'tagLibManager (标签库)';
+        console.log(`[UIController] 使用标签库数据: ${tags.length} 个标签`);
+      }
+
+      // 如果标签库没有数据，才使用DOM提取
+      if (tags.length === 0 && window.FlomoDOM?.TagExtractor?.extractAllUserTags) {
+        tags = window.FlomoDOM.TagExtractor.extractAllUserTags() || [];
+        extractionMethod = 'FlomoDOM.TagExtractor (备用)';
+        console.log(`[UIController] 标签库无数据，使用DOM提取: ${tags.length} 个标签`);
+      }
+
+      // 最后备用方案
+      if (tags.length === 0 && window.DOMManager?.extractAllUserTags) {
+        tags = window.DOMManager.extractAllUserTags() || [];
+        extractionMethod = 'DOMManager (最后备用)';
+        console.log(`[UIController] 使用DOMManager备用方案: ${tags.length} 个标签`);
+      }
+
+      if (tags.length === 0) {
+        window.FlomoUI?.Toast?.warning('⚠️ 未找到任何标签，请确保页面已加载完成', 6000);
+        return;
+      }
+
+      // 渐进式延迟
+      await new Promise(resolve => setTimeout(resolve, 1200));
+
+      // 🎯 阶段3：数据预处理
+      window.FlomoUI?.Toast?.info(`🔧 预处理${tags.length}个标签...`, 6000);
+
+      console.log(`[UIController] 最终使用 ${extractionMethod} 提取的 ${tags.length} 个标签进行分析`);
+
+      // 🔧 显示前几个标签作为验证
+      console.log(`[UIController] 标签样本:`, tags.slice(0, 5));
+
+      // 🔧 检查是否有重复标签
+      const uniqueTags = [...new Set(tags)];
+      if (uniqueTags.length !== tags.length) {
+        console.warn(`[UIController] 发现重复标签: 原始${tags.length}个，去重后${uniqueTags.length}个`);
+        window.FlomoUI?.Toast?.info(`🔄 去除${tags.length - uniqueTags.length}个重复标签`, 4000);
+        tags = uniqueTags;
+        // 渐进式延迟
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+
+      // 🔧 显示所有标签用于调试（如果数量不多）
+      if (tags.length <= 100) {
+        console.log(`[UIController] 所有标签列表:`, tags.sort());
+      }
+
+      console.log(`[UIController] 分析标签V2 - 模式: ${mode}, 数量: ${tags.length}`);
+
+      // 渐进式延迟
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // 🎯 阶段4：AI分析开始（最长显示时间，因为AI分析耗时最长）
+      window.FlomoUI?.Toast?.info(`🤖 AI正在分析标签关联性...`, 8000);
+
+      // 🔧 使用增强的配置参数
+      const options = {
+        topN: 120,
+        threshold: mode === 'fast' ? 0.85 : 0.6, // 精确模式使用更低阈值，让更多标签对进入AI验证
+        mode: mode
+      };
+
+      // 使用超时保护的消息发送
+      const timeoutMs = mode === 'precise' ? 60000 : 30000; // 精确模式需要更长时间
       const response = await this.sendMessageWithTimeout({
         type: 'ANALYZE_TAGS_V2',
-        data: { tags, options: { topN: 120, threshold: 0.65 } }
-      }, 30000); // 30秒超时
+        data: { tags, options }
+      }, timeoutMs);
 
       if (response.success) {
+
+        // 🎯 阶段5：生成聚类结果
+        window.FlomoUI?.Toast?.info(`📋 生成相似标签聚类...`, 3000);
+
+        // 渐进式延迟，让用户看到生成提示
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
         // 确保数据包含KPI所需的完整信息
         const analysisData = {
           ...response.data,
           tags: tags,
-          healthInfo: response.data.healthInfo || { score: Math.max(0, 100 - (response.data.clusters?.length || 0) * 2) }
+          mode: mode,
+          healthInfo: response.data.healthInfo || response.data.health || { score: Math.max(0, 100 - (response.data.clusters?.length || 0) * 2) }
         };
         this.displayAnalysisResults(analysisData);
+
+        // 🎯 阶段6：显示完成提示（延长显示时间，让用户充分看到结果）
+        const clusterCount = response.data.clusters?.length || 0;
+        const duplicateCount = response.data.duplicateGroups?.length || 0;
+
+        setTimeout(() => {
+          if (clusterCount > 0 || duplicateCount > 0) {
+            const parts = [];
+            if (clusterCount > 0) parts.push(`${clusterCount}个相似标签组`);
+            if (duplicateCount > 0) parts.push(`${duplicateCount}个重复标签`);
+            const successMsg = `🎉 分析完成，发现${parts.join('和')}`;
+            window.FlomoUI?.Toast?.success(successMsg, 6000);
+          } else {
+            window.FlomoUI?.Toast?.success(`✅ ${modeText}分析完成，标签体系良好`, 5000);
+          }
+        }, 200);
       } else {
         throw new Error(response.error || '分析失败');
       }
     } catch (error) {
-      console.error('分析标签V2失败:', error);
-      this.showToast('分析标签失败: ' + error.message, 'error');
+
+      console.error(`[UIController] 分析标签V2失败 (${mode}):`, error);
+
+      // 🎯 错误分类处理（延长显示时间，让用户有足够时间阅读错误信息）
+      let errorMsg = '';
+      const errorMessage = error.message || '';
+
+      if (errorMessage.includes('网络') || errorMessage.includes('timeout') || errorMessage.includes('fetch')) {
+        errorMsg = '🌐 网络连接失败，请检查网络设置';
+      } else if (errorMessage.includes('API') || errorMessage.includes('密钥') || errorMessage.includes('key')) {
+        errorMsg = '🔑 请检查OpenAI API配置';
+      } else if (errorMessage.includes('quota') || errorMessage.includes('limit')) {
+        errorMsg = '💳 API配额不足，请检查账户余额';
+      } else if (errorMessage.includes('model') || errorMessage.includes('模型')) {
+        errorMsg = '🤖 AI模型访问失败，请稍后重试';
+      } else {
+        errorMsg = `❌ ${modeText}分析失败: ${errorMessage}`;
+      }
+
+      window.FlomoUI?.Toast?.error(errorMsg, 8000);
     }
   }
 
@@ -1589,8 +2027,7 @@ window.FlomoUI.UIController = class UIController {
     // 渲染聚类结果
     this.renderClusterResults(clusters);
 
-    // 初始化治理队列
-    this.initializeGovernanceQueue();
+    // 治理队列功能已删除
   }
 
   /**
@@ -1615,17 +2052,7 @@ window.FlomoUI.UIController = class UIController {
           </div>
         </div>
         <div id="analyze-v2-result" class="analyze-grid"></div>
-        <div id="governance-queue" class="govern-queue" style="display: none;">
-          <div class="queue-header">
-            <div class="queue-title">🔄 治理队列</div>
-            <div class="queue-stats" id="queue-stats">0 项待处理</div>
-          </div>
-          <div class="queue-items" id="queue-items"></div>
-          <div class="queue-actions" style="margin-top: 8px; text-align: right;">
-            <button class="flomo-button secondary btn-compact" id="clear-queue">清空队列</button>
-            <button class="flomo-button btn-compact" id="execute-queue">执行全部</button>
-          </div>
-        </div>
+        <!-- 治理队列HTML已删除 -->
       </div>
     `;
   }
@@ -1670,204 +2097,234 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
-   * 渲染聚类结果
+   * 🔧 渲染增强的聚类结果
    * @param {Array} clusters - 聚类结果
    */
   static renderClusterResults(clusters) {
     const resultEl = document.querySelector('#analyze-v2-result');
     if (!resultEl) return;
 
-    const clustersHtml = clusters.map((grp, i) => `
-      <div class="govern-cluster" data-center="${grp.center}">
-        <div class="cluster-head">
-          <div class="cluster-title">簇 #${i + 1} · ${grp.center} · ${grp.items.length} 项</div>
+    const clustersHtml = clusters.map((grp, i) => {
+      // 🔧 计算相似度得分和置信度
+      const similarity = Math.round((grp.similarity || 0) * 100);
+      const confidence = grp.confidence || 0;
+      const confidenceLevel = confidence >= 0.8 ? 'high' : confidence >= 0.6 ? 'medium' : 'low';
+      const confidenceText = confidence >= 0.8 ? '高' : confidence >= 0.6 ? '中' : '低';
+
+      // 🔧 生成相似性原因
+      const reason = this.generateClusterReason(grp);
+
+      return `
+        <div class="govern-cluster enhanced" data-center="${grp.center}" data-cluster-id="${i}">
+          <div class="cluster-head">
+            <div class="cluster-title">簇 #${i + 1} · ${grp.center} · ${grp.items.length} 项</div>
+            <div class="cluster-scores">
+              <span class="similarity-score" title="相似度得分">${similarity}%</span>
+              <span class="confidence-badge ${confidenceLevel}" title="置信度">${confidenceText}</span>
+            </div>
+          </div>
+
+          <div class="cluster-tags">
+            ${grp.items.map((t, idx) => `
+              <span class="cluster-tag ${idx === 0 ? 'primary' : ''}" title="${idx === 0 ? '中心标签' : ''}">${t}</span>
+            `).join('')}
+          </div>
+
+          <div class="cluster-reason" title="相似性分析">
+            <span class="reason-icon">💡</span>
+            <span class="reason-text">${reason}</span>
+          </div>
+
           <div class="cluster-actions">
-            <button class="govern-enqueue-merge flomo-button secondary btn-compact"
-                    data-center="${grp.center}"
-                    ${(Array.isArray(grp.items) && grp.items.length > 1) ? '' : 'disabled title="仅一个标签，无法合并"'}>
-              建议合并
+            <button class="cluster-confirm-btn flomo-button btn-compact"
+                    data-cluster-id="${i}"
+                    title="确认这些标签确实相似">
+              ✓ 确认相似
+            </button>
+            <button class="cluster-reject-btn flomo-button secondary btn-compact"
+                    data-cluster-id="${i}"
+                    title="标记这些标签不相似">
+              ✗ 标记不同
             </button>
           </div>
         </div>
-        <div class="cluster-tags">
-          ${grp.items.map(t => `<span class="cluster-tag">${t}</span>`).join('')}
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
     resultEl.innerHTML = clustersHtml;
 
-    // 绑定合并按钮事件
-    resultEl.querySelectorAll('.govern-enqueue-merge').forEach(btn => {
+    // 🔧 绑定增强的事件处理
+    this.bindEnhancedClusterEvents(resultEl, clusters);
+  }
+
+  /**
+   * 🔧 生成簇的相似性原因说明
+   */
+  static generateClusterReason(cluster) {
+    const items = cluster.items || [];
+    if (items.length < 2) return '单个标签';
+
+    const reasons = [];
+
+    // 检查长度相似性
+    const lengths = items.map(tag => tag.length);
+    const avgLength = lengths.reduce((a, b) => a + b, 0) / lengths.length;
+    const lengthVariance = lengths.reduce((sum, len) => sum + Math.pow(len - avgLength, 2), 0) / lengths.length;
+
+    if (lengthVariance < 1) {
+      reasons.push('长度相近');
+    }
+
+    // 检查包含关系
+    const hasContainment = items.some(tag1 =>
+      items.some(tag2 => tag1 !== tag2 && (tag1.includes(tag2) || tag2.includes(tag1)))
+    );
+    if (hasContainment) {
+      reasons.push('存在包含关系');
+    }
+
+    // 检查语义相似性
+    const similarity = cluster.similarity || 0;
+    if (similarity >= 0.9) {
+      reasons.push('语义高度相似');
+    } else if (similarity >= 0.7) {
+      reasons.push('语义较为相似');
+    }
+
+    // 检查中文/英文一致性
+    const allChinese = items.every(tag => /[\u4e00-\u9fff]/.test(tag));
+    const allEnglish = items.every(tag => !/[\u4e00-\u9fff]/.test(tag));
+    if (allChinese) {
+      reasons.push('同为中文标签');
+    } else if (allEnglish) {
+      reasons.push('同为英文标签');
+    }
+
+    return reasons.length > 0 ? reasons.join('，') : '相似度较高';
+  }
+
+  /**
+   * 🔧 绑定增强的簇事件处理
+   */
+  static bindEnhancedClusterEvents(resultEl, clusters) {
+    // 确认相似按钮
+    resultEl.querySelectorAll('.cluster-confirm-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const center = e.target.dataset.center;
-        const cluster = clusters.find(c => c.center === center);
-        if (cluster) {
-          this.enqueueForMerge(cluster);
-        }
+        const clusterId = parseInt(e.target.dataset.clusterId);
+        this.handleClusterConfirm(clusterId, clusters[clusterId]);
       });
     });
-  }
 
-  /**
-   * 初始化治理队列
-   */
-  static initializeGovernanceQueue() {
-    const clearBtn = document.getElementById('clear-queue');
-    const executeBtn = document.getElementById('execute-queue');
-
-    if (clearBtn) {
-      clearBtn.addEventListener('click', () => {
-        this.clearGovernanceQueue();
+    // 标记不同按钮
+    resultEl.querySelectorAll('.cluster-reject-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const clusterId = parseInt(e.target.dataset.clusterId);
+        this.handleClusterReject(clusterId, clusters[clusterId]);
       });
-    }
-
-    if (executeBtn) {
-      executeBtn.addEventListener('click', () => {
-        this.executeGovernanceQueue();
-      });
-    }
-  }
-
-  /**
-   * 加入治理队列
-   * @param {Object} cluster - 聚类信息
-   */
-  static enqueueForMerge(cluster) {
-    if (!this.governanceQueue) {
-      this.governanceQueue = [];
-    }
-
-    // 检查是否已存在
-    const exists = this.governanceQueue.some(item => item.center === cluster.center);
-    if (exists) {
-      window.FlomoUI?.Toast?.warning('该合并任务已在队列中');
-      return;
-    }
-
-    this.governanceQueue.push({
-      id: Date.now(),
-      type: 'merge',
-      center: cluster.center,
-      items: cluster.items,
-      timestamp: new Date()
     });
 
-    this.updateGovernanceQueueDisplay();
-    window.FlomoUI?.Toast?.success(`已加入治理队列: ${cluster.center}`);
+    // 详细分析按钮已删除
   }
 
   /**
-   * 更新治理队列显示
+   * 🔧 处理簇确认操作
    */
-  static updateGovernanceQueueDisplay() {
-    const queueEl = document.getElementById('governance-queue');
-    const statsEl = document.getElementById('queue-stats');
-    const itemsEl = document.getElementById('queue-items');
+  static handleClusterConfirm(clusterId, cluster) {
+    const clusterEl = document.querySelector(`[data-cluster-id="${clusterId}"]`);
+    if (!clusterEl) return;
 
-    if (!this.governanceQueue || this.governanceQueue.length === 0) {
-      if (queueEl) queueEl.style.display = 'none';
-      return;
+    // 视觉反馈
+    clusterEl.classList.add('confirmed');
+    clusterEl.style.backgroundColor = '#f0f9ff';
+    clusterEl.style.borderColor = '#10b981';
+
+    // 更新按钮状态
+    const confirmBtn = clusterEl.querySelector('.cluster-confirm-btn');
+    const rejectBtn = clusterEl.querySelector('.cluster-reject-btn');
+
+    if (confirmBtn) {
+      confirmBtn.textContent = '✓ 已确认';
+      confirmBtn.disabled = true;
+      confirmBtn.classList.add('confirmed');
     }
 
-    if (queueEl) queueEl.style.display = 'block';
-    if (statsEl) statsEl.textContent = `${this.governanceQueue.length} 项待处理`;
-
-    if (itemsEl) {
-      const itemsHtml = this.governanceQueue.map(item => `
-        <div class="queue-item" data-id="${item.id}">
-          <div class="queue-item-info">
-            <strong>${item.center}</strong>
-            <div class="queue-item-tags">
-              ${item.items.map(tag => `<span class="queue-item-tag">${tag}</span>`).join('')}
-            </div>
-          </div>
-          <div class="queue-item-actions">
-            <button class="execute-btn" onclick="window.FlomoUI.UIController.executeQueueItem(${item.id})">执行</button>
-            <button class="remove-btn" onclick="window.FlomoUI.UIController.removeQueueItem(${item.id})">移除</button>
-          </div>
-        </div>
-      `).join('');
-
-      itemsEl.innerHTML = itemsHtml;
-    }
-  }
-
-  /**
-   * 执行队列项
-   * @param {number} itemId - 队列项ID
-   */
-  static executeQueueItem(itemId) {
-    const item = this.governanceQueue?.find(i => i.id === itemId);
-    if (!item) return;
-
-    // 这里应该执行实际的标签合并操作
-    console.log('执行合并:', item);
-    window.FlomoUI?.Toast?.info(`执行合并: ${item.center}`);
-
-    // 从队列中移除
-    this.removeQueueItem(itemId);
-  }
-
-  /**
-   * 移除队列项
-   * @param {number} itemId - 队列项ID
-   */
-  static removeQueueItem(itemId) {
-    if (!this.governanceQueue) return;
-
-    this.governanceQueue = this.governanceQueue.filter(item => item.id !== itemId);
-    this.updateGovernanceQueueDisplay();
-  }
-
-  /**
-   * 清空治理队列
-   */
-  static clearGovernanceQueue() {
-    const confirmed = confirm('确认清空治理队列吗？');
-    if (!confirmed) return;
-
-    this.governanceQueue = [];
-    this.updateGovernanceQueueDisplay();
-    window.FlomoUI?.Toast?.success('治理队列已清空');
-  }
-
-  /**
-   * 执行治理队列
-   */
-  static async executeGovernanceQueue() {
-    if (!this.governanceQueue || this.governanceQueue.length === 0) {
-      window.FlomoUI?.Toast?.warning('治理队列为空');
-      return;
+    if (rejectBtn) {
+      rejectBtn.style.display = 'none';
     }
 
-    const confirmed = confirm(`确认执行 ${this.governanceQueue.length} 个治理任务吗？`);
-    if (!confirmed) return;
+    // 记录用户决策（简化版，不需要复杂的学习机制）
+    this.recordUserDecision(cluster, 'confirmed');
 
-    window.FlomoUI?.ProgressIndicator?.show('执行治理队列...', `共 ${this.governanceQueue.length} 个任务`);
+    window.FlomoUI?.Toast?.success(`已确认簇 #${clusterId + 1} 为相似标签`);
+  }
 
+  /**
+   * 🔧 处理簇拒绝操作
+   */
+  static handleClusterReject(clusterId, cluster) {
+    const clusterEl = document.querySelector(`[data-cluster-id="${clusterId}"]`);
+    if (!clusterEl) return;
+
+    // 视觉反馈
+    clusterEl.classList.add('rejected');
+    clusterEl.style.backgroundColor = '#fef2f2';
+    clusterEl.style.borderColor = '#ef4444';
+    clusterEl.style.opacity = '0.7';
+
+    // 更新按钮状态
+    const confirmBtn = clusterEl.querySelector('.cluster-confirm-btn');
+    const rejectBtn = clusterEl.querySelector('.cluster-reject-btn');
+    const mergeBtn = clusterEl.querySelector('.govern-enqueue-merge');
+
+    if (rejectBtn) {
+      rejectBtn.textContent = '✗ 已标记';
+      rejectBtn.disabled = true;
+      rejectBtn.classList.add('rejected');
+    }
+
+    if (confirmBtn) {
+      confirmBtn.style.display = 'none';
+    }
+
+    if (mergeBtn) {
+      mergeBtn.disabled = true;
+      mergeBtn.title = '已标记为不相似，无法合并';
+    }
+
+    // 记录用户决策
+    this.recordUserDecision(cluster, 'rejected');
+
+    window.FlomoUI?.Toast?.info(`已标记簇 #${clusterId + 1} 为不相似`);
+  }
+
+  // 详细分析相关方法已删除
+
+  /**
+   * 🔧 记录用户决策（简化版）
+   */
+  static recordUserDecision(cluster, decision) {
     try {
-      for (let i = 0; i < this.governanceQueue.length; i++) {
-        const item = this.governanceQueue[i];
-        window.FlomoUI?.ProgressIndicator?.update(
-          (i / this.governanceQueue.length) * 100,
-          `执行中... (${i + 1}/${this.governanceQueue.length})`,
-          `当前: ${item.center}`
-        );
-
-        // 这里应该执行实际的合并操作
-        await new Promise(resolve => setTimeout(resolve, 500)); // 模拟异步操作
-      }
-
-      window.FlomoUI?.ProgressIndicator?.showSuccess('治理队列执行完成', 2000);
-      this.governanceQueue = [];
-      this.updateGovernanceQueueDisplay();
-
+      const decisions = JSON.parse(localStorage.getItem('flomo_cluster_decisions') || '{}');
+      const clusterKey = cluster.items.sort().join('|');
+      decisions[clusterKey] = {
+        decision,
+        timestamp: Date.now(),
+        center: cluster.center
+      };
+      localStorage.setItem('flomo_cluster_decisions', JSON.stringify(decisions));
+      console.log(`[UIController] 记录用户决策: ${decision} for cluster:`, cluster.center);
     } catch (error) {
-      console.error('执行治理队列失败:', error);
-      window.FlomoUI?.ProgressIndicator?.showError('执行失败', error.message, 3000);
+      console.warn('[UIController] 记录用户决策失败:', error);
     }
   }
+
+  // 治理队列初始化方法已删除
+
+  // 治理队列功能已删除
+
+  // 治理队列显示方法已删除
+
+  // 治理队列相关方法已删除
 
   /**
    * 处理页面变化
@@ -1931,6 +2388,25 @@ window.FlomoUI.UIController = class UIController {
    */
   static displayAuditResults(audit) {
     console.log('[UIController] displayAuditResults 被调用，数据:', audit);
+
+    // 🔧 详细调试所有模块数据
+    console.log('[UIController] AI审计完整数据:', audit);
+    console.log('[UIController] AI审计模块统计:', {
+      healthScore: audit.healthScore,
+      duplicateGroups: audit.duplicateGroups?.length || 0,
+      mergeSuggestions: audit.mergeSuggestions?.length || 0,
+      renameSuggestions: audit.renameSuggestions?.length || 0,
+      pruningSuggestions: audit.pruningSuggestions?.length || 0,
+      hierarchySuggestions: audit.hierarchySuggestions?.length || 0,
+      clusters: audit.clusters?.length || 0,
+      qualityIssues: audit.qualityIssues?.length || 0
+    });
+
+    // 🔧 检查每个模块的具体内容
+    if (audit.mergeSuggestions) console.log('[UIController] 合并建议数据:', audit.mergeSuggestions);
+    if (audit.renameSuggestions) console.log('[UIController] 重命名建议数据:', audit.renameSuggestions);
+    if (audit.pruningSuggestions) console.log('[UIController] 剪枝建议数据:', audit.pruningSuggestions);
+    if (audit.hierarchySuggestions) console.log('[UIController] 层次建议数据:', audit.hierarchySuggestions);
 
     // 先隐藏标签分析容器，显示AI审计专用容器
     const analysisContainer = document.querySelector('#flomo-duplicate-tags-container');
@@ -2011,8 +2487,9 @@ window.FlomoUI.UIController = class UIController {
       }
     }
 
-    // 标签聚类展示
-    if (audit.clusters && Array.isArray(audit.clusters)) {
+    // 标签聚类展示 - 只有当聚类有数据且包含标签时才显示
+    if (audit.clusters && Array.isArray(audit.clusters) && audit.clusters.length > 0 &&
+        audit.clusters.some(cluster => cluster.tags && cluster.tags.length > 0)) {
       html += `
         <div class="audit-clusters" style="
           background: linear-gradient(135deg, #fefbff 0%, #f8fafc 100%);
@@ -2026,7 +2503,10 @@ window.FlomoUI.UIController = class UIController {
           </h4>
       `;
       
-      audit.clusters.slice(0, 5).forEach((cluster, index) => {
+      // 🔧 只显示有标签的聚类
+      const validClusters = audit.clusters.filter(cluster => cluster.tags && cluster.tags.length > 0);
+
+      validClusters.slice(0, 5).forEach((cluster, index) => {
         html += `
           <div style="
             margin: 0 0 16px 0;
@@ -2049,13 +2529,13 @@ window.FlomoUI.UIController = class UIController {
                 font-size: 11px;
                 margin-right: 8px;
               ">${index + 1}</span>
-              ${cluster.name || cluster.theme || '未命名聚类'}
+              ${cluster.name || cluster.theme || cluster.center || '相似标签组'}
             </div>
             <div style="font-size: 12px; color: #6b7280; margin-bottom: 8px;">
-              ${cluster.rationale || '相关标签的聚类分析'}
+              ${cluster.rationale || cluster.reason || '这些标签在语义上相关'}
             </div>
             <div style="display: flex; flex-wrap: wrap; gap: 4px;">
-              ${(cluster.tags || []).slice(0, 10).map(tag => `
+              ${cluster.tags.slice(0, 10).map(tag => `
                 <span style="
                   padding: 2px 8px;
                   background: #eff6ff;
@@ -2075,7 +2555,7 @@ window.FlomoUI.UIController = class UIController {
     }
 
     // 层级建议
-    if (audit.hierarchySuggestions && Array.isArray(audit.hierarchySuggestions)) {
+    if (audit.hierarchySuggestions && Array.isArray(audit.hierarchySuggestions) && audit.hierarchySuggestions.length > 0) {
       html += `
         <div class="audit-hierarchy" style="
           background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
@@ -2346,7 +2826,7 @@ window.FlomoUI.UIController = class UIController {
                     font-size: 11px;
                     font-weight: 600;
                     white-space: nowrap;
-                  ">#${rename.from}</span>
+                  ">#${rename.originalTag}</span>
                 </div>
 
                 <div style="
@@ -2369,7 +2849,7 @@ window.FlomoUI.UIController = class UIController {
                   font-weight: 600;
                   white-space: nowrap;
                   box-shadow: 0 2px 4px rgba(34, 197, 94, 0.25);
-                ">#${rename.to}</span>
+                ">#${rename.suggestedTag}</span>
               </div>
 
               <div style="
@@ -2404,7 +2884,7 @@ window.FlomoUI.UIController = class UIController {
     }
 
     // 剪枝建议 - 绿色主题重构版
-    if (audit.pruneSuggestions && Array.isArray(audit.pruneSuggestions) && audit.pruneSuggestions.length > 0) {
+    if (audit.pruningSuggestions && Array.isArray(audit.pruningSuggestions) && audit.pruningSuggestions.length > 0) {
       html += `
         <div class="audit-prune-section" style="
           background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
@@ -2457,7 +2937,7 @@ window.FlomoUI.UIController = class UIController {
                 剪枝建议
               </h4>
               <p style="margin: 2px 0 0 0; color: #15803d; font-size: 12px; opacity: 0.8;">
-                ${audit.pruneSuggestions.length} 个低价值标签建议清理
+                ${audit.pruningSuggestions.length} 个低价值标签建议清理
               </p>
             </div>
           </div>
@@ -2465,7 +2945,7 @@ window.FlomoUI.UIController = class UIController {
           <div style="display: grid; gap: 12px;">
       `;
 
-      audit.pruneSuggestions.forEach((prune) => {
+      audit.pruningSuggestions.forEach((prune) => {
         html += `
           <div style="
             background: white;

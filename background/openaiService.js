@@ -10,7 +10,7 @@ class OpenAIService {
     model: 'gpt-4o',
     maxTokens: 1000,
     temperature: 0.3,
-    timeout: 60000
+    timeout: 120000 // 🔧 增加到120秒，为AI审计提供更多时间
   };
 
   static rateLimiter = null;
@@ -397,41 +397,199 @@ ${existingTags.map(tag => `- ${tag}`).join('\n')}
 
 
   /**
-   * 构建相似性分析提示词
+   * 构建重复标签检测提示词（重构版）
    */
   static buildSimilarityAnalysisPrompt(tags, options) {
-    const similarityThreshold = options.threshold || 0.8;
+    const threshold = options.threshold || 0.8;
+    const maxGroups = Math.min(20, Math.floor(tags.length / 2)); // 限制输出组数
 
-    return `作为标签管理专家，请分析以下标签列表，找出语义相似、重复或具有层级关系的标签组。
+    return `你是专业的标签重复检测专家。请分析以下标签列表，识别所有重复和相似的标签组。
 
-标签列表：
-${tags.map(tag => `- ${tag}`).join('\n')}
+## 标签列表（共${tags.length}个）
+${tags.map((tag, i) => `${i+1}. ${tag}`).join('\n')}
 
-请识别以下类型的相似标签组：
-1. 同义词或近义词（如："工作"和"职场"）
-2. 单复数形式（如："技术"和"技术们"）
-3. 中英文混用（如："AI"和"人工智能"）
-4. 层级关系（如："编程"和"JavaScript编程"）
-5. 拼写变体或缩写（如："ML"和"机器学习"）
+## 检测标准
+请严格按照以下标准识别重复标签：
 
-要求：
-1. 只有相似度高于${similarityThreshold}的标签才归为一组
-2. 每组至少包含2个标签
-3. 为每组提供相似度分数和合并建议
-4. 说明相似的原因和建议的处理方式
+### 1. 完全重复（优先级：最高）
+- 字面完全相同的标签
+- 大小写差异（如："AI" vs "ai"）
+- 符号差异（如："web-dev" vs "web_dev"）
 
-请以以下JSON格式返回结果：
+### 2. 语义重复（优先级：高）
+- 中英文混用（如："人工智能" vs "AI"）
+- 同义词（如："工作" vs "职场"）
+- 缩写形式（如："JavaScript" vs "JS"）
+
+### 3. 拼写变体（优先级：中）
+- 拼写错误或变体（如："Javascript" vs "JavaScript"）
+- 单复数差异（如："技术" vs "技术们"）
+
+## 输出要求
+- 只输出相似度≥${threshold}的标签组
+- 最多输出${maxGroups}个重复组
+- 每组必须包含2-5个标签
+- 按重复严重程度排序
+
+## JSON格式（严格遵守）
 {
-  "similarGroups": [
+  "duplicateGroups": [
     {
-      "tags": ["标签1", "标签2", "标签3"],
-      "similarity": 0.9,
-      "reason": "相似原因",
-      "suggestedAction": "merge|hierarchy|keep"
+      "tags": ["重复标签1", "重复标签2"],
+      "primaryTag": "建议保留的主标签",
+      "duplicateType": "exact|semantic|variant",
+      "confidence": 0.95,
+      "reason": "具体重复原因",
+      "action": "立即合并|建议合并|人工审核"
     }
-  ]
+  ],
+  "summary": {
+    "totalChecked": ${tags.length},
+    "duplicateGroupsFound": 0,
+    "duplicateTagsCount": 0
+  }
 }`;
 
+  }
+
+  /**
+   * 🔧 构建全局分析提示词
+   */
+  static buildGlobalAnalysisPrompt(tags, tagStats = [], options = {}) {
+    const topN = options.topN || 100;
+    const trimmedTags = Array.isArray(tags) ? tags.slice(0, topN) : [];
+    const hasStats = Array.isArray(tagStats) && tagStats.length > 0;
+    const statsLines = hasStats
+      ? tagStats.slice(0, topN).map(t => `- ${t.name}: ${t.count}次`).join('\n')
+      : '（无使用统计数据）';
+
+    // 计算基础指标
+    const totalTags = trimmedTags.length;
+    const avgTagLength = totalTags > 0 ? (trimmedTags.reduce((sum, tag) => sum + tag.length, 0) / totalTags).toFixed(1) : 0;
+    const totalUsage = hasStats ? tagStats.reduce((sum, t) => sum + (t.count || 0), 0) : 0;
+
+    return `你是专业的标签体系分析专家。请对用户的完整标签库进行一次性全局分析，识别所有相似标签聚类、重复标签组，并提供健康度评估。
+
+## 标签库概况
+- 总标签数：${totalTags}
+- 平均标签长度：${avgTagLength}字符
+- 总使用次数：${totalUsage}次
+
+## 完整标签清单
+${trimmedTags.map((t, i) => `${i+1}. ${t}`).join('\n')}
+
+## 使用频率统计
+${statsLines}
+
+## 分析任务
+请进行以下全局分析：
+
+### 1. 语义相似标签聚类分析
+**重点：基于语义含义而非字符相似性**
+- 识别在**含义、概念、主题**上相似的标签组
+- 每组包含2-5个在**语义层面**相关的标签
+- 分析标签的**实际用途和表达意图**
+- 避免仅基于字符相似性进行聚类
+
+### 2. 重复标签检测
+找出完全重复、拼写变体、中英文混用的重复标签。
+
+### 3. 健康度评估
+评估标签体系的整体质量（0-100分）。
+
+### 4. 合并建议 - **必须提供**
+为相似标签提供具体的合并方案，至少3-5个建议。
+
+### 5. 重命名建议 - **必须提供**
+识别需要重命名的标签，至少3-5个建议。
+
+### 6. 剪枝建议 - **必须提供**
+识别可以删除的低价值标签，至少2-3个建议。
+
+## 输出格式
+请严格按照以下JSON格式返回：
+
+\`\`\`json
+{
+  "clusters": [
+    {
+      "center": "主标签名",
+      "items": ["标签1", "标签2", "标签3"],
+      "similarity": 0.85,
+      "confidence": 0.9,
+      "reason": "基于语义含义的相似性原因说明（避免使用'字符相似'等表面描述）",
+      "type": "semantic|spelling|mixed"
+    }
+  ],
+  "duplicateGroups": [
+    {
+      "tags": ["重复标签1", "重复标签2"],
+      "type": "exact|fuzzy|variant",
+      "confidence": 0.95,
+      "primaryTag": "建议保留的主标签",
+      "reason": "重复原因说明"
+    }
+  ],
+  "healthScore": 75,
+  "healthAnalysis": {
+    "strengths": ["优势1", "优势2"],
+    "weaknesses": ["问题1", "问题2"],
+    "recommendations": ["建议1", "建议2"]
+  },
+  "mergeSuggestions": [
+    {
+      "tags": ["学习", "learn"],
+      "primaryTag": "学习",
+      "reason": "中英文表达相同概念",
+      "benefit": "统一使用中文，提高一致性",
+      "confidence": 0.9
+    }
+  ],
+  "renameSuggestions": [
+    {
+      "originalTag": "learn",
+      "suggestedTag": "学习",
+      "reason": "统一使用中文标签",
+      "confidence": 0.9
+    }
+  ],
+  "pruningSuggestions": [
+    {
+      "tag": #anlin！",
+      "reason": "标签表达不规范且无实际语义价值",
+      "alternative": "摘录",
+      "confidence": 0.8
+    }
+  ],
+  "hierarchySuggestions": [
+    {
+      "parent": "句子",
+      "children": ["句子/爱情", "句子/安慰", "句子/礼貌"],
+      "rationale": "这些标签形成了清晰的层级关系，可以更好地组织内容",
+      "confidence": 0.9
+    }
+  ],
+  "statistics": {
+    "totalTags": ${totalTags},
+    "clustersFound": 0,
+    "duplicatesFound": 0,
+    "cleanTags": 0
+  }
+}
+\`\`\`
+
+请确保：
+1. **语义优先**：聚类基于标签的含义和用途，而非字符相似性
+2. **原因具体**：reason字段要说明具体的语义关联，如"都表示学习方法"、"都是技术工具类标签"
+3. 相似度和置信度为0-1之间的数值
+4. 健康度评分为0-100的整数
+5. 所有标签名称与输入完全一致
+6. **避免表面化**：不要使用"字符相似"、"长度相近"等描述
+7. **必须提供建议**：
+   - mergeSuggestions 至少3个建议
+   - renameSuggestions 至少3个建议
+   - pruningSuggestions 至少2个建议
+   - hierarchySuggestions 至少2个建议（识别父子层级关系）`;
   }
 
   /**
@@ -441,74 +599,173 @@ ${tags.map(tag => `- ${tag}`).join('\n')}
     const topN = options.topN || 80;
     const trimmedTags = Array.isArray(tags) ? tags : [];
     const statsLines = Array.isArray(tagStats) && tagStats.length > 0
-      ? tagStats.slice(0, topN).map(t => `- ${t.name}: ${t.count}`).join('\n')
-      : '（无计数，仅基于名称分析）';
+      ? tagStats.slice(0, topN).map(t => `- ${t.name}: ${t.count}次`).join('\n')
+      : '（无使用统计数据）';
 
-    return `你是资深的信息架构师与知识管理顾问。请对以下用户标签体系进行审计分析，参考示例格式输出简洁实用的报告。
+    // 计算基础健康度指标
+    const totalTags = trimmedTags.length;
+    const avgTagLength = totalTags > 0 ? (trimmedTags.reduce((sum, tag) => sum + tag.length, 0) / totalTags).toFixed(1) : 0;
+    const hasStats = Array.isArray(tagStats) && tagStats.length > 0;
+    const totalUsage = hasStats ? tagStats.reduce((sum, t) => sum + (t.count || 0), 0) : 0;
 
-标签清单（去重后，最多展示${topN}个）：
-${trimmedTags.map(t => `- ${t}`).join('\n')}
+    return `你是专业的标签体系分析师。请对用户的标签库进行深度健康度分析，重点识别重复标签和提供合并建议。
 
-热门标签及使用次数（最多 ${topN} 个）：
+## 标签库概况
+- 总标签数：${totalTags}
+- 平均标签长度：${avgTagLength}字符
+- 总使用次数：${totalUsage}次
+
+## 标签清单
+${trimmedTags.slice(0, topN).map((t, i) => `${i+1}. ${t}`).join('\n')}
+
+## 使用频率统计
 ${statsLines}
 
-请按照以下格式输出JSON结果（参考示例的简洁风格）：
+## 分析要求
+请从以下维度进行全面深度分析：
 
+1. **重复标签检测**：识别语义相同、拼写相近、中英文混用的重复标签
+2. **健康度评估**：评估标签体系的整体质量和可维护性
+3. **合并建议**：为相似标签提供具体的合并方案
+4. **重命名建议**：识别需要重命名的标签（命名不规范、过于模糊等）
+5. **剪枝建议**：识别可以删除的低价值标签（使用频率极低、过于具体等）
+6. **聚类分析**：将相关标签进行主题聚类，识别标签体系的主要类别
+
+## 重要提醒
+**必须积极提供建议**：即使标签体系看起来相对健康，也要努力寻找改进机会：
+- **合并建议**：寻找语义相似、层次重叠、功能相近的标签，至少提供3-5个合并建议
+- **重命名建议**：寻找中英文混用、命名不规范、可以更准确表达的标签，至少提供3-5个重命名建议
+- **剪枝建议**：寻找使用频率低、价值有限、可被替代的标签，至少提供2-3个剪枝建议
+
+## 输出格式（严格JSON）
 {
-  "overview": {
-    "totalTags": ${trimmedTags.length},
-    "themes": ["主题1", "主题2", "主题3"],
-    "notes": ["观察说明1", "观察说明2", "观察说明3"]
+  "healthScore": 85,
+  "healthAnalysis": {
+    "strengths": ["优势1", "优势2"],
+    "weaknesses": ["问题1", "问题2"],
+    "recommendations": ["建议1", "建议2"]
   },
-  "clusters": [
+  "duplicateGroups": [
     {
-      "name": "聚类名称",
-      "theme": "主题描述",
-      "tags": ["标签1", "标签2", "标签3"],
-      "rationale": "这些标签的关联性说明"
+      "type": "exact|similar|variant",
+      "tags": ["重复标签1", "重复标签2"],
+      "primaryTag": "建议保留的主标签",
+      "reason": "重复原因（如：完全相同、语义相似、中英文混用等）",
+      "confidence": 0.95,
+      "mergeAction": "立即合并|建议合并|人工审核"
     }
   ],
   "mergeSuggestions": [
     {
-      "tags": ["重复标签1", "重复标签2"],
-      "primaryTag": "建议保留的主标签",
-      "reason": "合并原因说明"
-    }
-  ],
-  "hierarchySuggestions": [
+      "tags": ["学习", "learn"],
+      "primaryTag": "学习",
+      "reason": "中英文表达相同概念",
+      "benefit": "统一使用中文，提高一致性",
+      "confidence": 0.9
+    },
     {
-      "parent": "父标签",
-      "children": ["子标签1", "子标签2", "子标签3"],
-      "rationale": "层级关系说明"
+      "tags": ["工作", "工作/党支部"],
+      "primaryTag": "工作",
+      "reason": "层次关系，子标签可合并到父标签",
+      "benefit": "简化标签层次，减少冗余",
+      "confidence": 0.8
     }
   ],
   "renameSuggestions": [
     {
-      "from": "原标签名",
-      "to": "建议新名称",
-      "reason": "重命名原因"
+      "originalTag": "learn",
+      "suggestedTag": "学习",
+      "reason": "统一使用中文标签，提高一致性",
+      "confidence": 0.9
+    },
+    {
+      "originalTag": "tools",
+      "suggestedTag": "工具",
+      "reason": "统一使用中文标签，便于理解",
+      "confidence": 0.8
     }
   ],
-  "pruneSuggestions": [
+  "pruningSuggestions": [
     {
-      "tag": "建议删除的标签",
-      "reason": "删除原因（如使用频率极低、主题不明确等）"
+      "tag": "#anlin！",
+      "reason": "标签表达不规范且无实际语义价值",
+      "alternative": "摘录",
+      "confidence": 0.8
+    },
+    {
+      "tag": "buildinpublic",
+      "reason": "英文标签且概念模糊，可被更明确的标签替代",
+      "alternative": "项目分享",
+      "confidence": 0.7
+    }
+  ],
+  "hierarchySuggestions": [
+    {
+      "parent": "句子",
+      "children": ["句子/爱情", "句子/安慰", "句子/礼貌"],
+      "rationale": "这些标签形成了清晰的层级关系，可以更好地组织内容",
+      "confidence": 0.9
+    },
+    {
+      "parent": "工作",
+      "children": ["工作/会议", "工作/项目"],
+      "rationale": "工作相关标签可以形成层级结构，便于分类管理",
+      "confidence": 0.8
+    }
+  ],
+  "clusters": [
+    {
+      "name": "聚类主题名称",
+      "tags": ["标签1", "标签2", "标签3"],
+      "theme": "主题描述",
+      "rationale": "聚类理由"
+    }
+  ],
+  "qualityIssues": [
+    {
+      "issue": "问题类型",
+      "tags": ["相关标签"],
+      "description": "问题描述",
+      "suggestion": "改进建议"
     }
   ]
 }
 
-要求：
-1. 聚类要有明确的主题关联性
-2. 合并建议要识别真正的重复和相似标签
-3. 层级建议要体现清晰的父子关系
-4. 重命名建议要解决中英文混用、命名不一致等问题
-5. 剪枝建议要识别低价值、低频使用的标签
-6. 说明要简洁明了，避免冗长描述`;
+## 分析标准
+
+### 重复标签识别标准：
+1. **完全重复**：字面完全相同（如："AI" vs "AI"）
+2. **语义重复**：含义相同但表达不同（如："人工智能" vs "AI"）
+3. **拼写变体**：拼写差异（如："Javascript" vs "JavaScript"）
+4. **格式差异**：大小写、符号差异（如："web-dev" vs "Web Dev"）
+
+### 健康度评分标准：
+- 90-100分：优秀，标签体系清晰规范
+- 80-89分：良好，有少量优化空间
+- 70-79分：一般，存在明显重复和混乱
+- 60-69分：较差，需要大量整理
+- 60分以下：混乱，急需重构
+
+### 合并建议优先级：
+- **立即合并**：完全重复或明显错误
+- **建议合并**：语义相似，合并后更清晰
+- **人工审核**：需要用户判断的边界情况
+
+## 最终要求
+**必须提供具体建议**：
+- mergeSuggestions 至少3个建议
+- renameSuggestions 至少3个建议
+- pruningSuggestions 至少2个建议
+- hierarchySuggestions 至少2个建议（识别父子层级关系）
+- 即使标签体系看起来健康，也要积极寻找改进机会
+- 所有建议都必须具体、可执行、有明确理由
+
+请严格按照JSON格式输出，确保所有建议都是具体可执行的。`;
   }
 
 
   /**
-   * 解析标签体系审计响应
+   * 解析标签体系审计响应（重构版）
    */
   static parseTagAuditResponse(responseText) {
     try {
@@ -516,61 +773,439 @@ ${statsLines}
       if (!jsonMatch) throw new Error('响应中未找到有效的JSON');
       const data = JSON.parse(jsonMatch[0]);
 
-      // 简化的数据校验，保持简洁实用的格式
-      const ensureArray = (v) => Array.isArray(v) ? v : [];
+      // 🔧 调试原始AI响应数据
+      console.log('[OpenAI] 原始AI响应数据:', data);
+      console.log('[OpenAI] AI响应包含的字段:', Object.keys(data));
 
-      // 标准化为简洁格式
-      const standardized = {
-        overview: {
-          totalTags: data.overview?.totalTags || 0,
-          themes: ensureArray(data.overview?.themes),
-          notes: ensureArray(data.overview?.notes)
+      // 验证新的响应格式
+      const result = {
+        healthScore: Math.max(0, Math.min(100, parseInt(data.healthScore) || 0)),
+        healthAnalysis: {
+          strengths: Array.isArray(data.healthAnalysis?.strengths) ? data.healthAnalysis.strengths : [],
+          weaknesses: Array.isArray(data.healthAnalysis?.weaknesses) ? data.healthAnalysis.weaknesses : [],
+          recommendations: Array.isArray(data.healthAnalysis?.recommendations) ? data.healthAnalysis.recommendations : []
         },
-        clusters: ensureArray(data.clusters),
-        mergeSuggestions: ensureArray(data.mergeSuggestions),
-        hierarchySuggestions: ensureArray(data.hierarchySuggestions),
-        renameSuggestions: ensureArray(data.renameSuggestions),
-        pruneSuggestions: ensureArray(data.pruneSuggestions),
-
-        // 元数据
-        metadata: {
-          parsedAt: Date.now(),
-          version: '2.1',
-          format: 'simplified'
-        }
+        duplicateGroups: Array.isArray(data.duplicateGroups) ? data.duplicateGroups.map(group => ({
+          type: group.type || 'similar',
+          tags: Array.isArray(group.tags) ? group.tags : [],
+          primaryTag: group.primaryTag || (group.tags && group.tags[0]) || '',
+          reason: group.reason || '未知原因',
+          confidence: Math.max(0, Math.min(1, parseFloat(group.confidence) || 0.5)),
+          mergeAction: group.mergeAction || '人工审核'
+        })) : [],
+        // 🔧 新增的分析模块
+        mergeSuggestions: Array.isArray(data.mergeSuggestions) ? data.mergeSuggestions.map(merge => ({
+          tags: Array.isArray(merge.tags) ? merge.tags : [],
+          primaryTag: merge.primaryTag || '',
+          reason: merge.reason || '',
+          benefit: merge.benefit || '',
+          confidence: Math.max(0, Math.min(1, parseFloat(merge.confidence) || 0.5))
+        })) : [],
+        renameSuggestions: Array.isArray(data.renameSuggestions) ? data.renameSuggestions.map(rename => ({
+          originalTag: rename.originalTag || '',
+          suggestedTag: rename.suggestedTag || '',
+          reason: rename.reason || '',
+          confidence: Math.max(0, Math.min(1, parseFloat(rename.confidence) || 0.5))
+        })) : [],
+        pruningSuggestions: Array.isArray(data.pruningSuggestions) ? data.pruningSuggestions.map(prune => ({
+          tag: prune.tag || '',
+          reason: prune.reason || '',
+          alternative: prune.alternative || '',
+          confidence: Math.max(0, Math.min(1, parseFloat(prune.confidence) || 0.5))
+        })) : [],
+        hierarchySuggestions: Array.isArray(data.hierarchySuggestions) ? data.hierarchySuggestions.map(hierarchy => ({
+          parent: hierarchy.parent || '',
+          children: Array.isArray(hierarchy.children) ? hierarchy.children : [],
+          rationale: hierarchy.rationale || '',
+          confidence: Math.max(0, Math.min(1, parseFloat(hierarchy.confidence) || 0.5))
+        })) : [],
+        clusters: Array.isArray(data.clusters) ? data.clusters.map(cluster => ({
+          name: cluster.name || '',
+          tags: Array.isArray(cluster.tags) ? cluster.tags : [],
+          theme: cluster.theme || '',
+          rationale: cluster.rationale || ''
+        })) : [],
+        qualityIssues: Array.isArray(data.qualityIssues) ? data.qualityIssues.map(issue => ({
+          issue: issue.issue || '未知问题',
+          tags: Array.isArray(issue.tags) ? issue.tags : [],
+          description: issue.description || '',
+          suggestion: issue.suggestion || ''
+        })) : []
       };
 
-      return standardized;
-    } catch (e) {
-      console.error('解析标签审计响应失败:', e, responseText);
+      console.log('[OpenAI] 解析审计响应成功:', {
+        healthScore: result.healthScore,
+        duplicateGroupsCount: result.duplicateGroups.length,
+        mergeSuggestionsCount: result.mergeSuggestions.length,
+        renameSuggestionsCount: result.renameSuggestions.length,
+        pruningSuggestionsCount: result.pruningSuggestions.length,
+        hierarchySuggestionsCount: result.hierarchySuggestions.length,
+        clustersCount: result.clusters.length,
+        qualityIssuesCount: result.qualityIssues.length
+      });
+
+      // 🔧 详细调试新模块数据
+      console.log('[OpenAI] 合并建议详情:', result.mergeSuggestions);
+      console.log('[OpenAI] 重命名建议详情:', result.renameSuggestions);
+      console.log('[OpenAI] 剪枝建议详情:', result.pruningSuggestions);
+      console.log('[OpenAI] 层次建议详情:', result.hierarchySuggestions);
+
+      return result;
+    } catch (error) {
+      console.error('[OpenAI] 解析标签审计响应失败:', error);
+      console.error('[OpenAI] 原始响应:', responseText);
+
+      // 提供降级响应
       return {
-        overview: {
-          totalTags: 0,
-          themes: [],
-          notes: ['解析失败，请重试']
+        healthScore: 50,
+        healthAnalysis: {
+          strengths: [],
+          weaknesses: ['AI分析失败，无法获取详细分析'],
+          recommendations: ['请检查网络连接和API配置']
         },
-        clusters: [],
+        duplicateGroups: [],
+        // 🔧 新增字段的降级响应
         mergeSuggestions: [],
-        hierarchySuggestions: [],
         renameSuggestions: [],
-        pruneSuggestions: [],
-        metadata: {
-          parsedAt: Date.now(),
-          version: '2.1',
-          format: 'simplified',
-          error: true
-        }
+        pruningSuggestions: [],
+        hierarchySuggestions: [],
+        clusters: [],
+        qualityIssues: [{
+          issue: 'AI分析失败',
+          tags: [],
+          description: `解析错误: ${error.message}`,
+          suggestion: '请重试或检查API配置'
+        }]
       };
     }
   }
 
   /**
-   * 获取 AI 标签体系审计
+   * 🔧 解析全局分析响应
+   */
+  static parseGlobalAnalysisResponse(responseText, originalTags) {
+    try {
+      console.log('[OpenAI] 开始解析全局分析响应...');
+
+      // 清理响应文本
+      let cleanedResponse = responseText.trim();
+      cleanedResponse = cleanedResponse.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+      cleanedResponse = cleanedResponse.replace(/^```\s*/, '').replace(/\s*```$/, '');
+
+      const parsed = JSON.parse(cleanedResponse);
+
+      // 🔧 标准化聚类结果
+      const clusters = Array.isArray(parsed.clusters) ? parsed.clusters.map(cluster => ({
+        center: cluster.center || (cluster.items && cluster.items[0]) || '',
+        items: Array.isArray(cluster.items) ? cluster.items : [],
+        similarity: Math.max(0, Math.min(1, parseFloat(cluster.similarity) || 0.8)),
+        confidence: Math.max(0, Math.min(1, parseFloat(cluster.confidence) || 0.8)),
+        reason: cluster.reason || '基于语义含义的相关性分析',
+        type: cluster.type || 'semantic'
+      })).filter(cluster => cluster.items.length >= 2) : [];
+
+      // 🔧 标准化重复组结果
+      const duplicateGroups = Array.isArray(parsed.duplicateGroups) ? parsed.duplicateGroups.map(group => ({
+        tags: Array.isArray(group.tags) ? group.tags : [],
+        type: group.type || 'fuzzy',
+        confidence: Math.max(0, Math.min(1, parseFloat(group.confidence) || 0.9)),
+        primaryTag: group.primaryTag || (group.tags && group.tags[0]) || '',
+        reason: group.reason || '重复标签'
+      })).filter(group => group.tags.length >= 2) : [];
+
+      // 🔧 健康度分析
+      const healthScore = Math.max(0, Math.min(100, parseInt(parsed.healthScore) || 75));
+      const healthAnalysis = {
+        strengths: Array.isArray(parsed.healthAnalysis?.strengths) ? parsed.healthAnalysis.strengths : [],
+        weaknesses: Array.isArray(parsed.healthAnalysis?.weaknesses) ? parsed.healthAnalysis.weaknesses : [],
+        recommendations: Array.isArray(parsed.healthAnalysis?.recommendations) ? parsed.healthAnalysis.recommendations : []
+      };
+
+      // 🔧 统计信息
+      const statistics = {
+        totalTags: originalTags.length,
+        clustersFound: clusters.length,
+        duplicatesFound: duplicateGroups.length,
+        cleanTags: originalTags.length - duplicateGroups.reduce((sum, group) => sum + group.tags.length - 1, 0)
+      };
+
+      // 🔧 新增字段解析
+      const mergeSuggestions = Array.isArray(parsed.mergeSuggestions) ? parsed.mergeSuggestions.map(merge => ({
+        tags: Array.isArray(merge.tags) ? merge.tags : [],
+        primaryTag: merge.primaryTag || '',
+        reason: merge.reason || '',
+        benefit: merge.benefit || '',
+        confidence: Math.max(0, Math.min(1, parseFloat(merge.confidence) || 0.5))
+      })) : [];
+
+      const renameSuggestions = Array.isArray(parsed.renameSuggestions) ? parsed.renameSuggestions.map(rename => ({
+        originalTag: rename.originalTag || '',
+        suggestedTag: rename.suggestedTag || '',
+        reason: rename.reason || '',
+        confidence: Math.max(0, Math.min(1, parseFloat(rename.confidence) || 0.5))
+      })) : [];
+
+      const pruningSuggestions = Array.isArray(parsed.pruningSuggestions) ? parsed.pruningSuggestions.map(prune => ({
+        tag: prune.tag || '',
+        reason: prune.reason || '',
+        alternative: prune.alternative || '',
+        confidence: Math.max(0, Math.min(1, parseFloat(prune.confidence) || 0.5))
+      })) : [];
+
+      const hierarchySuggestions = Array.isArray(parsed.hierarchySuggestions) ? parsed.hierarchySuggestions.map(hierarchy => ({
+        parent: hierarchy.parent || '',
+        children: Array.isArray(hierarchy.children) ? hierarchy.children : [],
+        rationale: hierarchy.rationale || '',
+        confidence: Math.max(0, Math.min(1, parseFloat(hierarchy.confidence) || 0.5))
+      })) : [];
+
+      const result = {
+        clusters,
+        duplicateGroups,
+        healthScore,
+        healthAnalysis,
+        statistics,
+        // 🔧 新增字段
+        mergeSuggestions,
+        renameSuggestions,
+        pruningSuggestions,
+        hierarchySuggestions,
+        source: 'global_ai_analysis'
+      };
+
+      console.log('[OpenAI] 全局分析解析成功:', {
+        clustersFound: clusters.length,
+        duplicatesFound: duplicateGroups.length,
+        mergeSuggestionsFound: mergeSuggestions.length,
+        renameSuggestionsFound: renameSuggestions.length,
+        pruningSuggestionsFound: pruningSuggestions.length,
+        hierarchySuggestionsFound: hierarchySuggestions.length,
+        healthScore
+      });
+
+      // 🔧 调试：输出解析后的四类建议详情
+      console.log('=== 解析后建议详情 DEBUG START ===');
+      console.log('mergeSuggestions:', mergeSuggestions);
+      console.log('renameSuggestions:', renameSuggestions);
+      console.log('pruningSuggestions:', pruningSuggestions);
+      console.log('hierarchySuggestions:', hierarchySuggestions);
+      console.log('=== 解析后建议详情 DEBUG END ===');
+
+      return result;
+    } catch (error) {
+      console.error('[OpenAI] 解析全局分析响应失败:', error);
+      console.error('[OpenAI] 原始响应:', responseText);
+
+      // 🔧 降级响应
+      return {
+        clusters: [],
+        duplicateGroups: [],
+        healthScore: 50,
+        healthAnalysis: {
+          strengths: [],
+          weaknesses: ['AI全局分析失败'],
+          recommendations: ['请检查网络连接和API配置，或尝试减少标签数量']
+        },
+        statistics: {
+          totalTags: originalTags.length,
+          clustersFound: 0,
+          duplicatesFound: 0,
+          cleanTags: originalTags.length
+        },
+        // 🔧 新增字段的降级响应
+        mergeSuggestions: [],
+        renameSuggestions: [],
+        pruningSuggestions: [],
+        hierarchySuggestions: [],
+        source: 'fallback',
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * 🔧 全局标签分析（重构版）- 一次性完成所有分析
+   */
+  static async analyzeTagSystemGlobally(tags, tagStats = [], options = {}) {
+    const config = await StorageManager.getConfig();
+    const apiKey = await StorageManager.getApiKey();
+    if (!apiKey) throw new Error('请先配置OpenAI API密钥');
+
+    console.log('[OpenAI] 开始全局标签分析:', {
+      tagsCount: tags.length,
+      hasStats: Array.isArray(tagStats) && tagStats.length > 0,
+      options
+    });
+
+    // 🔧 智能分批处理大标签库
+    const maxTagsPerBatch = options.maxTagsPerBatch || 150;
+    if (tags.length > maxTagsPerBatch) {
+      return await this.analyzeLargeTagSystemInBatches(tags, tagStats, options);
+    }
+
+    const prompt = this.buildGlobalAnalysisPrompt(tags, tagStats, options);
+
+    // 🔧 调试：输出完整提示词到控制台
+    console.log('=== AI分析提示词 DEBUG START ===');
+    console.log(prompt);
+    console.log('=== AI分析提示词 DEBUG END ===');
+
+    const response = await this.callChatCompletion(prompt, {
+      model: config.model || this.DEFAULT_CONFIG.model,
+      maxTokens: options.maxTokens || 6000,
+      temperature: options.temperature || 0.2
+    });
+
+    // 🔧 调试：输出AI响应到控制台
+    console.log('=== AI响应 DEBUG START ===');
+    console.log(response);
+    console.log('=== AI响应 DEBUG END ===');
+
+    return this.parseGlobalAnalysisResponse(response, tags);
+  }
+
+  /**
+   * 🔧 大标签库分批分析
+   */
+  static async analyzeLargeTagSystemInBatches(tags, tagStats = [], options = {}) {
+    const maxTagsPerBatch = options.maxTagsPerBatch || 150;
+    const batches = this.chunkArray(tags, maxTagsPerBatch);
+
+    console.log(`[OpenAI] 大标签库分批分析: ${tags.length}个标签分为${batches.length}批`);
+
+    const allClusters = [];
+    const allDuplicateGroups = [];
+    const allMergeSuggestions = [];
+    const allRenameSuggestions = [];
+    const allPruningSuggestions = [];
+    const allHierarchySuggestions = [];
+    let totalHealthScore = 0;
+    const allHealthAnalysis = {
+      strengths: [],
+      weaknesses: [],
+      recommendations: []
+    };
+
+    for (let i = 0; i < batches.length; i++) {
+      const batch = batches[i];
+      const batchStats = Array.isArray(tagStats) ?
+        tagStats.filter(stat => batch.includes(stat.name)) : [];
+
+      console.log(`[OpenAI] 处理第${i + 1}/${batches.length}批: ${batch.length}个标签`);
+
+      try {
+        const batchResult = await this.analyzeTagSystemGlobally(batch, batchStats, {
+          ...options,
+          maxTagsPerBatch: Infinity // 防止递归分批
+        });
+
+        allClusters.push(...batchResult.clusters);
+        allDuplicateGroups.push(...batchResult.duplicateGroups);
+        allMergeSuggestions.push(...(batchResult.mergeSuggestions || []));
+        allRenameSuggestions.push(...(batchResult.renameSuggestions || []));
+        allPruningSuggestions.push(...(batchResult.pruningSuggestions || []));
+        allHierarchySuggestions.push(...(batchResult.hierarchySuggestions || []));
+        totalHealthScore += batchResult.healthScore;
+
+        allHealthAnalysis.strengths.push(...batchResult.healthAnalysis.strengths);
+        allHealthAnalysis.weaknesses.push(...batchResult.healthAnalysis.weaknesses);
+        allHealthAnalysis.recommendations.push(...batchResult.healthAnalysis.recommendations);
+
+        // 添加延迟避免API限制
+        if (i < batches.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      } catch (error) {
+        console.error(`[OpenAI] 第${i + 1}批分析失败:`, error);
+      }
+    }
+
+    // 🔧 合并和去重结果
+    const avgHealthScore = Math.round(totalHealthScore / batches.length);
+    const mergedResult = {
+      clusters: this.mergeClusters(allClusters),
+      duplicateGroups: this.mergeDuplicateGroups(allDuplicateGroups),
+      mergeSuggestions: allMergeSuggestions,
+      renameSuggestions: allRenameSuggestions,
+      pruningSuggestions: allPruningSuggestions,
+      hierarchySuggestions: allHierarchySuggestions,
+      healthScore: avgHealthScore,
+      healthAnalysis: {
+        strengths: [...new Set(allHealthAnalysis.strengths)],
+        weaknesses: [...new Set(allHealthAnalysis.weaknesses)],
+        recommendations: [...new Set(allHealthAnalysis.recommendations)]
+      },
+      statistics: {
+        totalTags: tags.length,
+        clustersFound: allClusters.length,
+        duplicatesFound: allDuplicateGroups.length,
+        cleanTags: tags.length - allDuplicateGroups.reduce((sum, group) => sum + group.tags.length - 1, 0)
+      },
+      source: 'batched_global_analysis',
+      batchCount: batches.length
+    };
+
+    console.log('[OpenAI] 分批分析完成:', {
+      totalBatches: batches.length,
+      clustersFound: mergedResult.clusters.length,
+      duplicatesFound: mergedResult.duplicateGroups.length,
+      mergeSuggestionsFound: mergedResult.mergeSuggestions.length,
+      renameSuggestionsFound: mergedResult.renameSuggestions.length,
+      pruningSuggestionsFound: mergedResult.pruningSuggestions.length,
+      hierarchySuggestionsFound: mergedResult.hierarchySuggestions.length,
+      avgHealthScore
+    });
+
+    return mergedResult;
+  }
+
+  /**
+   * 🔧 合并聚类结果
+   */
+  static mergeClusters(clusters) {
+    // 简单去重，避免跨批次重复
+    const seen = new Set();
+    return clusters.filter(cluster => {
+      const key = cluster.items.sort().join('|');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  /**
+   * 🔧 合并重复组结果
+   */
+  static mergeDuplicateGroups(groups) {
+    // 简单去重，避免跨批次重复
+    const seen = new Set();
+    return groups.filter(group => {
+      const key = group.tags.sort().join('|');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  // 聚类详细分析报告方法已删除
+
+  // 聚类详细分析提示词方法已删除
+
+  // 聚类详细分析响应解析方法已删除
+
+  /**
+   * 获取 AI 标签体系审计（重构版）
    */
   static async getTagAuditAnalysis(tags, tagStats = [], options = {}) {
     const config = await StorageManager.getConfig();
     const apiKey = await StorageManager.getApiKey();
     if (!apiKey) throw new Error('请先配置OpenAI API密钥');
+
+    console.log('[OpenAI] 开始标签健康度分析:', {
+      tagsCount: tags.length,
+      hasStats: Array.isArray(tagStats) && tagStats.length > 0,
+      options
+    });
 
     const prompt = this.buildTagAuditPrompt(tags, tagStats, options);
     const response = await this.callChatCompletion(prompt, {
@@ -579,8 +1214,69 @@ ${statsLines}
       temperature: options.temperature || 0.25
     });
 
-    return this.parseTagAuditResponse(response);
+    const result = this.parseTagAuditResponse(response);
 
+    console.log('[OpenAI] 标签健康度分析完成:', {
+      healthScore: result.healthScore,
+      duplicateGroups: result.duplicateGroups?.length || 0,
+      qualityIssues: result.qualityIssues?.length || 0
+    });
+
+    return result;
+  }
+
+  /**
+   * 专门的重复标签检测API
+   */
+  static async detectDuplicateTags(tags, options = {}) {
+    const config = await StorageManager.getConfig();
+    const apiKey = await StorageManager.getApiKey();
+    if (!apiKey) throw new Error('请先配置OpenAI API密钥');
+
+    console.log('[OpenAI] 开始重复标签检测:', {
+      tagsCount: tags.length,
+      threshold: options.threshold || 0.8
+    });
+
+    const prompt = this.buildDuplicateDetectionPrompt(tags, options);
+    const response = await this.callChatCompletion(prompt, {
+      model: config.model || this.DEFAULT_CONFIG.model,
+      maxTokens: options.maxTokens || 3000,
+      temperature: 0.1 // 更低温度确保一致性
+    });
+
+    try {
+      const jsonMatch = response.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('响应中未找到有效的JSON');
+      const data = JSON.parse(jsonMatch[0]);
+
+      const result = {
+        duplicateGroups: Array.isArray(data.duplicateGroups) ? data.duplicateGroups : [],
+        healthScore: Math.max(0, Math.min(100, parseInt(data.healthScore) || 75)),
+        summary: data.summary || {
+          totalTags: tags.length,
+          duplicateGroups: 0,
+          duplicateTags: 0,
+          cleanTags: tags.length
+        }
+      };
+
+      console.log('[OpenAI] 重复标签检测完成:', result.summary);
+      return result;
+    } catch (error) {
+      console.error('[OpenAI] 解析重复检测响应失败:', error);
+      return {
+        duplicateGroups: [],
+        healthScore: 50,
+        summary: {
+          totalTags: tags.length,
+          duplicateGroups: 0,
+          duplicateTags: 0,
+          cleanTags: tags.length,
+          error: error.message
+        }
+      };
+    }
   }
 
 
@@ -1113,6 +1809,62 @@ ${statsLines}
 - 严格度：${strict}（${strictHint}）
 
 标签：\n${take.map(t=>`- ${t}`).join('\n')}`;
+  }
+
+  /**
+   * 构建专门的重复标签检测Prompt
+   */
+  static buildDuplicateDetectionPrompt(tags, options = {}) {
+    const take = Array.isArray(tags) ? tags.slice(0, Math.max(10, Math.min(200, parseInt(options.topN || 80)))) : [];
+    const threshold = options.threshold || 0.8;
+
+    return `你是专业的标签重复检测专家。请分析以下标签列表，识别所有重复和相似的标签。
+
+## 标签列表（共${take.length}个）
+${take.map((t, i) => `${i+1}. ${t}`).join('\n')}
+
+## 检测任务
+专注于识别以下类型的重复标签：
+
+### 1. 完全重复（优先级：最高）
+- 字面完全相同：如 "AI" 和 "AI"
+- 大小写差异：如 "JavaScript" 和 "javascript"
+- 符号差异：如 "web-dev" 和 "web_dev"
+
+### 2. 语义重复（优先级：高）
+- 中英文对应：如 "人工智能" 和 "AI"
+- 同义词：如 "工作" 和 "职场"
+- 缩写形式：如 "JavaScript" 和 "JS"
+
+### 3. 拼写变体（优先级：中）
+- 拼写错误：如 "Javascript" 和 "JavaScript"
+- 格式变体：如 "前端开发" 和 "前端-开发"
+
+## 输出要求
+- 只输出确信度≥${threshold}的重复组
+- 每组包含2-5个重复标签
+- 选择最规范的标签作为主标签
+
+## JSON格式（严格遵守）
+{
+  "duplicateGroups": [
+    {
+      "primaryTag": "建议保留的主标签",
+      "duplicates": ["重复标签1", "重复标签2"],
+      "type": "exact|semantic|variant",
+      "confidence": 0.95,
+      "reason": "具体重复原因",
+      "action": "立即合并|建议合并|人工审核"
+    }
+  ],
+  "healthScore": 85,
+  "summary": {
+    "totalTags": ${take.length},
+    "duplicateGroups": 0,
+    "duplicateTags": 0,
+    "cleanTags": 0
+  }
+}`;
   }
 
   /**

@@ -163,7 +163,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   static async calculateSimilarity(tag1, tag2, algorithm = 'hybrid') {
     const scores = {};
 
-    // 字符串相似性
+    // 语义串相似性
     scores.levenshtein = this.levenshteinSimilarity(tag1, tag2);
     scores.jaccard = this.jaccardSimilarity(tag1, tag2);
 
@@ -239,11 +239,32 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   }
 
   /**
-   * Jaccard相似性
+   * 🔧 增强的Jaccard相似性（支持预筛选和中文优化）
    */
   static jaccardSimilarity(str1, str2) {
-    const set1 = new Set(this.getCharacterBigrams(this.normalizeTag(str1)));
-    const set2 = new Set(this.getCharacterBigrams(this.normalizeTag(str2)));
+    // 🔧 预筛选：空值检查
+    if (!str1 || !str2) return 0;
+
+    // 🔧 预筛选：完全相同
+    if (str1 === str2) return 1.0;
+
+    const norm1 = this.normalizeTag(str1);
+    const norm2 = this.normalizeTag(str2);
+
+    // 🔧 预筛选：标准化后完全相同
+    if (norm1 === norm2) return 1.0;
+
+    // 🔧 预筛选：长度差异过大
+    if (this.isLengthDifferenceTooBig(norm1, norm2)) return 0;
+
+    // 🔧 中文标签特殊处理
+    if (this.isChinese(norm1) || this.isChinese(norm2)) {
+      return this.chineseAwareSimilarity(norm1, norm2);
+    }
+
+    // 标准Jaccard算法
+    const set1 = new Set(this.getCharacterBigrams(norm1));
+    const set2 = new Set(this.getCharacterBigrams(norm2));
 
     const intersection = new Set([...set1].filter(x => set2.has(x)));
     const union = new Set([...set1, ...set2]);
@@ -252,7 +273,62 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   }
 
   /**
-   * 获取字符二元组
+   * 🔧 检查长度差异是否过大
+   */
+  static isLengthDifferenceTooBig(str1, str2) {
+    const len1 = str1.length;
+    const len2 = str2.length;
+    const maxLen = Math.max(len1, len2);
+    const minLen = Math.min(len1, len2);
+
+    // 长度差异超过60%认为不相似
+    return (maxLen - minLen) / maxLen > 0.6;
+  }
+
+  /**
+   * 🔧 检查是否为中文标签
+   */
+  static isChinese(str) {
+    return /[\u4e00-\u9fff]/.test(str);
+  }
+
+  /**
+   * 🔧 中文感知的相似度计算
+   */
+  static chineseAwareSimilarity(str1, str2) {
+    // 对于中文，使用语义级别的比较而不是二元组
+    const chars1 = new Set(str1.split(''));
+    const chars2 = new Set(str2.split(''));
+
+    const intersection = new Set([...chars1].filter(x => chars2.has(x)));
+    const union = new Set([...chars1, ...chars2]);
+
+    const jaccardScore = union.size === 0 ? 0 : intersection.size / union.size;
+
+    // 🔧 中文包含关系检查
+    const containmentBonus = this.calculateContainmentBonus(str1, str2);
+
+    return Math.min(1.0, jaccardScore + containmentBonus);
+  }
+
+  /**
+   * 🔧 计算包含关系加分
+   */
+  static calculateContainmentBonus(str1, str2) {
+    const shorter = str1.length <= str2.length ? str1 : str2;
+    const longer = str1.length > str2.length ? str1 : str2;
+
+    // 如果短标签完全包含在长标签中，给予加分
+    if (longer.includes(shorter)) {
+      const lengthRatio = shorter.length / longer.length;
+      return lengthRatio * 0.3; // 最多30%的加分
+    }
+
+    return 0;
+  }
+
+  /**
+   * 获取语义二元组
    */
   static getCharacterBigrams(str) {
     const bigrams = [];
@@ -263,40 +339,123 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   }
 
   /**
-   * 语义相似性（使用OpenAI）
+   * 🔧 语义相似性（使用OpenAI + 简化缓存）
    */
   static async semanticSimilarity(tag1, tag2) {
     try {
-      // 检查缓存
+      // 🔧 检查简化的本地缓存
       const cacheKey = `semantic_${this.normalizeTag(tag1)}_${this.normalizeTag(tag2)}`;
-      const cached = await CacheManager.getCacheItem(cacheKey);
 
-      if (cached !== null) {
-        return cached;
+      // 尝试从localStorage获取缓存
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const cacheData = JSON.parse(cached);
+          // 检查缓存是否过期（30天）
+          if (Date.now() - cacheData.timestamp < 30 * 24 * 60 * 60 * 1000) {
+            return cacheData.value;
+          }
+        }
+      } catch (e) {
+        // 忽略缓存读取错误
       }
 
-      // 构建简单的语义比较提示
-      const prompt = `请比较以下两个标签的语义相似度，返回0到1之间的数值，1表示完全相同，0表示完全不同：
+      // 🔧 检查缓存系统（使用StorageManager）
+      let cached = null;
+      if (typeof StorageManager !== 'undefined') {
+        cached = await StorageManager.getCacheItem(cacheKey);
+        if (cached !== null) {
+          return cached;
+        }
+      }
 
-标签1: "${tag1}"
-标签2: "${tag2}"
+      // 🔧 检查OpenAI服务是否可用
+      if (typeof OpenAIService === 'undefined') {
+        console.warn('[TagAnalyzer] OpenAIService未定义，使用语义相似度');
+        return this.levenshteinSimilarity(tag1, tag2);
+      }
 
-只返回数字，不要其他内容。`;
+      // 构建专业的重复标签检测提示
+      const prompt = `作为标签重复检测专家，请分析以下两个标签是否为重复标签：
+
+标签A: "${tag1}"
+标签B: "${tag2}"
+
+## 检测标准
+1. **完全重复** (1.0): 字面相同或仅大小写/符号差异
+2. **语义重复** (0.9): 中英文混用、同义词、缩写形式
+3. **高度相似** (0.8): 含义基本相同，可考虑合并
+4. **部分相似** (0.6): 有关联但含义不同
+5. **不相似** (0.0-0.3): 完全不同的概念
+
+## 特别关注
+- 中英文对应：如"AI"与"人工智能"
+- 技术缩写：如"JS"与"JavaScript"
+- 拼写变体：如"Javascript"与"JavaScript"
+- 格式差异：如"web-dev"与"web_dev"
+
+请只返回0到1之间的数值（保留2位小数），例如：0.95`;
+
+      console.log(`[TagAnalyzer] 调用AI比较: "${tag1}" vs "${tag2}"`);
 
       const response = await OpenAIService.callChatCompletion(prompt, {
-        maxTokens: 10,
-        temperature: 0.1
+        maxTokens: 20,  // 增加token数量
+        temperature: 0.2  // 适当提高温度
       });
 
-      const similarity = parseFloat(response.trim()) || 0;
+      console.log(`[TagAnalyzer] AI响应: "${response}"`);
+
+      // 增强的响应解析
+      let similarity = 0;
+      const responseText = response.trim();
+
+      // 尝试多种解析方式
+      const numberMatch = responseText.match(/(\d+\.?\d*)/);
+      if (numberMatch) {
+        similarity = parseFloat(numberMatch[1]);
+        // 如果数字大于1，可能是百分比形式，需要转换
+        if (similarity > 1 && similarity <= 100) {
+          similarity = similarity / 100;
+        }
+      }
+
       const validSimilarity = Math.max(0, Math.min(1, similarity));
 
-      // 缓存结果
-      await CacheManager.storeCache(cacheKey, validSimilarity, 168); // 缓存7天
+      console.log(`[TagAnalyzer] 解析的相似度: ${validSimilarity} (原始响应: "${responseText}")`);
+
+      // 🔧 存储到简化的本地缓存
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({
+          value: validSimilarity,
+          timestamp: Date.now()
+        }));
+      } catch (e) {
+        // 忽略缓存存储错误
+      }
+
+      // 兼容缓存系统
+      if (typeof StorageManager !== 'undefined') {
+        await StorageManager.storeCache(cacheKey, {
+          value: validSimilarity,
+          timestamp: Date.now()
+        }, 168);
+      }
+
+      // 验证相似度合理性
+      if (validSimilarity === 0 && responseText && !responseText.match(/^0\.?0*$/)) {
+        console.warn(`[TagAnalyzer] AI响应解析异常: "${responseText}", 使用语义相似度作为备用`);
+        return this.levenshteinSimilarity(tag1, tag2);
+      }
 
       return validSimilarity;
     } catch (error) {
-      console.warn('语义相似性计算失败，使用字符串相似性:', error);
+      console.error('[TagAnalyzer] 语义相似性计算失败，使用语义相似性:', error);
+      console.error('[TagAnalyzer] 错误详情:', {
+        tag1,
+        tag2,
+        errorMessage: error.message,
+        errorStack: error.stack?.split('\n')[0]
+      });
       return this.levenshteinSimilarity(tag1, tag2);
     }
   }
@@ -305,12 +464,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    * 标签标准化（用于去重检测）
    */
   static normalizeTag(tag) {
-    // 🔧 使用新的emoji感知规范化
-    if (window.FlomoDOM?.TextCleaner?.normalizeTagForDeduplication) {
-      return window.FlomoDOM.TextCleaner.normalizeTagForDeduplication(tag);
-    }
-
-    // 回退到原有逻辑
+    // 🔧 在Service Worker环境中，window对象不可用，直接使用回退逻辑
     return tag
       .toLowerCase()
       .trim()
@@ -323,10 +477,162 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
    * 🔧 检查标签是否为emoji变体
    */
   static areEmojiVariants(tag1, tag2) {
-    if (window.FlomoDOM?.TextCleaner?.areEmojiVariants) {
-      return window.FlomoDOM.TextCleaner.areEmojiVariants(tag1, tag2);
+    // 🔧 在Service Worker环境中，window对象不可用，使用简单的emoji检测
+    const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
+    const tag1HasEmoji = emojiRegex.test(tag1);
+    const tag2HasEmoji = emojiRegex.test(tag2);
+
+    if (tag1HasEmoji && tag2HasEmoji) {
+      // 移除emoji后比较
+      const tag1Clean = tag1.replace(emojiRegex, '').trim();
+      const tag2Clean = tag2.replace(emojiRegex, '').trim();
+      return tag1Clean === tag2Clean;
     }
+
     return false;
+  }
+
+  /**
+   * 🔧 多层验证相似度计算
+   * @param {string} tag1 - 标签1
+   * @param {string} tag2 - 标签2
+   * @param {string} mode - 验证模式 ('fast' | 'precise')
+   * @param {Object} options - 配置选项
+   * @returns {Promise<Object>} 相似度结果
+   */
+  static async multiLayerSimilarity(tag1, tag2, mode = 'fast', options = {}) {
+    const result = {
+      overall: 0,
+      character: 0,
+      semantic: 0,
+      confidence: 0,
+      reason: '',
+      recommendation: 'keep_separate'
+    };
+
+    try {
+      // 第一层：语义相似度验证
+      result.character = this.jaccardSimilarity(tag1, tag2);
+
+      // 基础阈值检查
+      const charThreshold = options.characterThreshold || (mode === 'fast' ? 0.85 : 0.8);
+      if (result.character < charThreshold) {
+        result.overall = result.character;
+        result.confidence = 0.3;
+        result.reason = '语义相似度过低';
+        return result;
+      }
+
+      // 第二层：语义相似度验证（仅精确模式）
+      if (mode === 'precise') {
+        try {
+          result.semantic = await this.semanticSimilarity(tag1, tag2);
+        } catch (error) {
+          console.warn('语义相似度计算失败，使用语义相似度:', error.message);
+          result.semantic = result.character;
+        }
+
+        // 组合得分
+        result.overall = result.character * 0.6 + result.semantic * 0.4;
+      } else {
+        result.semantic = 0;
+        result.overall = result.character;
+      }
+
+      // 第三层：置信度和建议计算
+      result.confidence = this.calculateSimilarityConfidence(tag1, tag2, result, mode);
+      result.reason = this.generateSimilarityReason(tag1, tag2, result);
+      result.recommendation = this.generateRecommendation(result);
+
+      return result;
+    } catch (error) {
+      console.error('多层验证失败:', error);
+      return {
+        overall: 0,
+        character: 0,
+        semantic: 0,
+        confidence: 0,
+        reason: '计算失败',
+        recommendation: 'keep_separate'
+      };
+    }
+  }
+
+  /**
+   * 🔧 计算相似度置信度
+   */
+  static calculateSimilarityConfidence(tag1, tag2, result, mode) {
+    let confidence = 0.5;
+
+    // 基于相似度得分
+    confidence += result.overall * 0.3;
+
+    // 基于标签长度相似性
+    const lengthSimilarity = 1 - Math.abs(tag1.length - tag2.length) / Math.max(tag1.length, tag2.length);
+    confidence += lengthSimilarity * 0.1;
+
+    // 基于标签类型一致性
+    const bothChinese = this.isChinese(tag1) && this.isChinese(tag2);
+    const bothEnglish = !this.isChinese(tag1) && !this.isChinese(tag2);
+    if (bothChinese || bothEnglish) {
+      confidence += 0.1;
+    }
+
+    // 精确模式置信度更高
+    if (mode === 'precise' && result.semantic > 0) {
+      confidence += 0.1;
+    }
+
+    return Math.min(1.0, Math.max(0.1, confidence));
+  }
+
+  /**
+   * 🔧 生成相似性原因说明
+   */
+  static generateSimilarityReason(tag1, tag2, result) {
+    const reasons = [];
+
+    // 语义相似度分析
+    if (result.character >= 0.9) {
+      reasons.push('语义高度相似');
+    } else if (result.character >= 0.7) {
+      reasons.push('语义较为相似');
+    }
+
+    // 语义相似度分析
+    if (result.semantic >= 0.8) {
+      reasons.push('语义高度相关');
+    } else if (result.semantic >= 0.6) {
+      reasons.push('语义相关');
+    }
+
+    // 包含关系检查
+    if (tag1.includes(tag2) || tag2.includes(tag1)) {
+      reasons.push('存在包含关系');
+    }
+
+    // 长度分析
+    const lengthDiff = Math.abs(tag1.length - tag2.length);
+    if (lengthDiff === 0) {
+      reasons.push('长度相同');
+    } else if (lengthDiff <= 2) {
+      reasons.push('长度相近');
+    }
+
+    return reasons.length > 0 ? reasons.join('，') : '相似度较低';
+  }
+
+  /**
+   * 🔧 生成操作建议
+   */
+  static generateRecommendation(result) {
+    if (result.overall >= 0.9 && result.confidence >= 0.8) {
+      return 'merge'; // 建议合并
+    } else if (result.overall >= 0.7 && result.confidence >= 0.6) {
+      return 'review'; // 建议人工审核
+    } else {
+      return 'keep_separate'; // 建议保持分离
+    }
   }
 
   /**
@@ -338,7 +644,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
     const covered = new Set();
     for (const c of pathClusters) for (const t of c.tags) covered.add(t);
 
-    // 2) 旧逻辑补充：对未覆盖项用字符串包含+分隔符判断
+    // 2) 旧逻辑补充：对未覆盖项用语义串包含+分隔符判断
     const fallbackGroups = [];
     const processed = new Set(covered);
     for (const tag of tags) {
@@ -578,7 +884,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
       reasons.push('具有层级包含关系');
     }
 
-    return reasons.length > 0 ? reasons.join('；') : '字符相似性较高';
+    return reasons.length > 0 ? reasons.join('；') : '语义相似性较高';
   }
 
   /**
@@ -756,7 +1062,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
 
     tags.forEach(tag => {
       const length = tag.length;
-      const bucket = Math.floor(length / 5) * 5; // 按5个字符分组
+      const bucket = Math.floor(length / 5) * 5; // 按5个语义分组
       const key = `${bucket}-${bucket + 4}`;
       distribution[key] = (distribution[key] || 0) + 1;
     });
@@ -765,7 +1071,7 @@ class TagAnalyzer { // eslint-disable-line no-unused-vars
   }
 
   /**
-   * 分析字符分布
+   * 分析语义分布
    */
   static analyzeCharacterDistribution(tags) {
     let chinese = 0;
