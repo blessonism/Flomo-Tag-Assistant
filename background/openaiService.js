@@ -267,7 +267,7 @@ class OpenAIService {
       // 6. 解析响应，增强容错性
       let recommendations;
       try {
-        recommendations = this.parseTagRecommendationsRobust(response, existingTags);
+        recommendations = this.parseTagRecommendationsRobust(response, existingTags, options);
         console.log('[OpenAI] 响应解析成功，推荐数量:',
           (recommendations.inLibrary?.length || 0) + (recommendations.outOfLibrary?.length || 0));
       } catch (parseError) {
@@ -359,9 +359,153 @@ class OpenAIService {
    * 构建标签推荐提示词
    */
   static buildTagRecommendationPrompt(noteContent, existingTags, options) {
-    const inLibCount = options.inLibraryCount || 3;
-    const outLibCount = options.outLibraryCount || 3;
+    try {
+      // 获取焦点范围参数，支持向后兼容
+      const focusRange = options.focusRange || (options.confidenceThreshold * 100) || 70;
+
+      // 计算动态标签数量
+      const dynamicCounts = this.calculateDynamicTagCounts(focusRange, noteContent);
+
+      // 构建prompt选项
+      const promptOptions = {
+        noteContent,
+        existingTags,
+        focusRange,
+        inLibraryCount: options.inLibraryCount || dynamicCounts.inLibrary,    // 动态数量
+        outLibraryCount: options.outLibraryCount || dynamicCounts.outLibrary, // 动态数量
+        confidenceThreshold: options.confidenceThreshold || 0.7
+      };
+
+      // 尝试使用新的PromptTemplateManager
+      if (this.isPromptTemplateManagerAvailable()) {
+        console.log('[OpenAI] 使用焦点范围系统构建prompt，焦点范围:', focusRange);
+        const PromptTemplateManager = this.getPromptTemplateManager();
+        return PromptTemplateManager.buildFocusPrompt(promptOptions);
+      } else {
+        // 降级到原有逻辑
+        console.warn('[OpenAI] PromptTemplateManager不可用，使用原有prompt逻辑');
+        return this.buildLegacyPrompt(noteContent, existingTags, options);
+      }
+    } catch (error) {
+      console.error('[OpenAI] 构建prompt失败，降级到原有逻辑:', error.message);
+      return this.buildLegacyPrompt(noteContent, existingTags, options);
+    }
+  }
+
+  /**
+   * 计算动态标签数量
+   * @param {number} focusRange - 焦点范围 (0-100)
+   * @param {string} noteContent - 笔记内容
+   * @returns {object} 动态标签数量配置
+   */
+  static calculateDynamicTagCounts(focusRange, noteContent) {
+    // 基础计算
+    const baseInLibrary = 2;
+    const baseOutLibrary = 1;
+
+    // 内容复杂度分析
+    const contentComplexity = this.analyzeContentComplexity(noteContent);
+
+    let inLibrary = baseInLibrary;
+    let outLibrary = baseOutLibrary;
+
+    // 根据焦点范围调整
+    if (focusRange <= 30) {
+      // 聚焦模式：减少标签数量，提高精准度
+      inLibrary = Math.max(1, baseInLibrary - 1);
+      outLibrary = Math.max(1, baseOutLibrary);
+    } else if (focusRange <= 70) {
+      // 平衡模式：保持基础数量
+      inLibrary = baseInLibrary;
+      outLibrary = baseOutLibrary;
+    } else {
+      // 细节模式：增加标签数量，提高覆盖度
+      inLibrary = Math.min(4, baseInLibrary + 1);
+      outLibrary = Math.min(3, baseOutLibrary + 1);
+    }
+
+    // 根据内容复杂度微调
+    if (contentComplexity > 0.7) {
+      inLibrary = Math.min(4, inLibrary + 1);
+      outLibrary = Math.min(3, outLibrary + 1);
+    }
+
+    return {
+      inLibrary,
+      outLibrary,
+      total: inLibrary + outLibrary
+    };
+  }
+
+  /**
+   * 内容复杂度分析
+   * @param {string} content - 内容文本
+   * @returns {number} 复杂度评分 (0-1)
+   */
+  static analyzeContentComplexity(content) {
+    if (!content || typeof content !== 'string') return 0;
+
+    const factors = {
+      length: Math.min(1, content.length / 500),           // 长度因子
+      sentences: Math.min(1, (content.match(/[。！？]/g) || []).length / 10), // 句子数量
+      keywords: Math.min(1, this.extractKeywords(content).length / 20),       // 关键词密度
+      structure: this.analyzeStructuralComplexity(content) // 结构复杂度
+    };
+
+    return (factors.length * 0.3 + factors.sentences * 0.3 +
+            factors.keywords * 0.2 + factors.structure * 0.2);
+  }
+
+  /**
+   * 结构复杂度分析
+   * @param {string} content - 内容文本
+   * @returns {number} 结构复杂度 (0-1)
+   */
+  static analyzeStructuralComplexity(content) {
+    const patterns = {
+      lists: /[1-9]\.|[一二三四五六七八九十]、|[-*•]/g,
+      quotes: /[""'']/g,
+      punctuation: /[，、；：]/g,
+      questions: /[？?]/g
+    };
+
+    let complexity = 0;
+    Object.values(patterns).forEach(pattern => {
+      const matches = content.match(pattern);
+      if (matches) complexity += Math.min(0.25, matches.length / 10);
+    });
+
+    return Math.min(1, complexity);
+  }
+
+  /**
+   * 提取关键词（简化版本）
+   * @param {string} content - 内容文本
+   * @returns {Array} 关键词数组
+   */
+  static extractKeywords(content) {
+    if (!content || typeof content !== 'string') return [];
+
+    // 简化的关键词提取：去除常见停用词，提取2-4字的词汇
+    const stopWords = ['的', '了', '在', '是', '我', '有', '和', '就', '不', '人', '都', '一', '一个', '上', '也', '很', '到', '说', '要', '去', '你', '会', '着', '没有', '看', '好', '自己', '这'];
+    const words = content.match(/[\u4e00-\u9fa5]{2,4}/g) || [];
+
+    return words.filter(word => !stopWords.includes(word)).slice(0, 20);
+  }
+
+  /**
+   * 原有的prompt构建逻辑（降级使用）- 集成动态标签数量
+   */
+  static buildLegacyPrompt(noteContent, existingTags, options) {
+    // 计算动态标签数量（即使在降级模式下也要支持）
+    const focusRange = options.focusRange || (options.confidenceThreshold * 100) || 70;
+    const dynamicCounts = this.calculateDynamicTagCounts(focusRange, noteContent);
+
+    const inLibCount = options.inLibraryCount || dynamicCounts.inLibrary;
+    const outLibCount = options.outLibraryCount || dynamicCounts.outLibrary;
     const confidenceThreshold = options.confidenceThreshold || 0.7;
+
+    console.log(`[OpenAI] 降级模式使用动态标签数量 - 焦点范围: ${focusRange}%, 库内: ${inLibCount}, 库外: ${outLibCount}`);
 
     return `你是一个专业的标签推荐助手。请分析下面的笔记内容，并输出两类推荐：
 - inLibrary: 从“现有标签列表”中选择，数量 ${inLibCount}
@@ -394,7 +538,39 @@ ${existingTags.map(tag => `- ${tag}`).join('\n')}
 
   }
 
+  /**
+   * 检查PromptTemplateManager是否可用
+   */
+  static isPromptTemplateManagerAvailable() {
+    try {
+      const PromptTemplateManager = this.getPromptTemplateManager();
+      return !!(PromptTemplateManager && typeof PromptTemplateManager.buildFocusPrompt === 'function');
+    } catch (error) {
+      return false;
+    }
+  }
 
+  /**
+   * 获取PromptTemplateManager实例
+   */
+  static getPromptTemplateManager() {
+    // 在浏览器环境中
+    if (typeof window !== 'undefined' && window.PromptTemplateManager) {
+      return window.PromptTemplateManager;
+    }
+
+    // 在Node.js环境中
+    if (typeof require !== 'undefined') {
+      try {
+        return require('./promptTemplateManager.js');
+      } catch (error) {
+        console.warn('[OpenAI] Failed to load PromptTemplateManager:', error.message);
+        return null;
+      }
+    }
+
+    return null;
+  }
 
   /**
    * 构建重复标签检测提示词（重构版）
@@ -1413,7 +1589,7 @@ ${statsLines}
   /**
    * 增强的标签推荐响应解析
    */
-  static parseTagRecommendationsRobust(responseText, existingTags = []) {
+  static parseTagRecommendationsRobust(responseText, existingTags = [], options = {}) {
     try {
       // 1. 基础验证
       if (!responseText || typeof responseText !== 'string') {
@@ -1493,11 +1669,13 @@ ${statsLines}
         throw new Error('无法识别的响应格式');
       }
 
-      // 6. 排序和限制数量
-      inLibrary = inLibrary.sort((a, b) => b.confidence - a.confidence).slice(0, 5);
-      outOfLibrary = outOfLibrary.sort((a, b) => b.confidence - a.confidence).slice(0, 5);
+      // 6. 排序和限制数量（动态 topN）
+      const focusRange = (typeof options === 'object' && options) ? (options.focusRange || 70) : 70;
+      const dynamicCounts = this.calculateDynamicTagCounts(focusRange, '');
+      inLibrary = inLibrary.sort((a, b) => b.confidence - a.confidence).slice(0, dynamicCounts.inLibrary);
+      outOfLibrary = outOfLibrary.sort((a, b) => b.confidence - a.confidence).slice(0, dynamicCounts.outLibrary);
 
-      console.log(`[OpenAI] 解析成功: 库内${inLibrary.length}个, 库外${outOfLibrary.length}个`);
+      console.log(`[OpenAI] 解析成功(动态数量): 库内${inLibrary.length}个, 库外${outOfLibrary.length}个 (range=${focusRange})`);
 
       return { inLibrary, outOfLibrary };
 
@@ -1535,23 +1713,27 @@ ${statsLines}
       // 从笔记内容中提取关键词
       const keywords = this.extractKeywordsFromContent(noteContent);
 
-      // 从现有标签中匹配相关的
+      // 按焦点范围计算动态数量
+      const focusRange = options.focusRange || 70;
+      const dynamicCounts = this.calculateDynamicTagCounts(focusRange, noteContent);
+
+      // 从现有标签中匹配相关的（动态数量）
       const relevantExistingTags = existingTags
         .filter(tag => keywords.some(keyword =>
           tag.toLowerCase().includes(keyword.toLowerCase()) ||
           keyword.toLowerCase().includes(tag.toLowerCase())
         ))
-        .slice(0, 3)
+        .slice(0, dynamicCounts.inLibrary)
         .map(tag => ({
           tag,
           confidence: 0.6,
           reason: '基于内容关键词匹配'
         }));
 
-      // 生成通用推荐标签
+      // 生成通用推荐标签（动态数量）
       const commonTags = ['笔记', '思考', '记录', '学习', '工作', '生活']
         .filter(tag => !existingTags.includes(tag))
-        .slice(0, 3)
+        .slice(0, dynamicCounts.outLibrary)
         .map(tag => ({
           tag,
           confidence: 0.4,
@@ -1597,7 +1779,7 @@ ${statsLines}
   /**
    * 解析标签推荐响应（支持分级：inLibrary/outOfLibrary）
    */
-  static parseTagRecommendations(responseText, existingTags = []) {
+  static parseTagRecommendations(responseText, existingTags = [], options = {}) {
     const clampConf = (v) => (typeof v === 'number' && !isNaN(v)) ? Math.max(0, Math.min(1, v)) : 0.5;
     const stdItem = (rec) => ({
       tag: (rec && typeof rec.tag === 'string') ? rec.tag.trim() : '',
@@ -1636,9 +1818,14 @@ ${statsLines}
       // 降级：从文本中抽取若干标签，尽力分桶
       const fallback = this.fallbackParseRecommendations(responseText, existingTags);
       const set = new Set(existingTags || []);
+
+      // 根据焦点范围动态确定数量（若无法获取则使用默认70）
+      const focusRange = (typeof options === 'object' && options) ? (options.focusRange || 70) : 70;
+      const dynamicCounts = this.calculateDynamicTagCounts(focusRange, '');
+
       return {
-        inLibrary: fallback.filter(x => set.has(x.tag)).slice(0, 3),
-        outOfLibrary: fallback.filter(x => !set.has(x.tag)).slice(0, 3)
+        inLibrary: fallback.filter(x => set.has(x.tag)).slice(0, dynamicCounts.inLibrary),
+        outOfLibrary: fallback.filter(x => !set.has(x.tag)).slice(0, dynamicCounts.outLibrary)
       };
     }
   }
@@ -2174,3 +2361,10 @@ class APIRateLimiter {
 
 // 延迟初始化到 BackgroundManager.handleStartup/handleInstalled 之后，避免阻塞 onMessage 挂载
 console.log('OpenAIService 模块已加载（延迟初始化）');
+
+// 导出类
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = OpenAIService;
+} else if (typeof window !== 'undefined') {
+  window.OpenAIService = OpenAIService;
+}

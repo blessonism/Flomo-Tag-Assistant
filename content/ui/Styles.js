@@ -13,18 +13,26 @@ window.FlomoUI.Styles = class Styles {
   static isInjected = false;
 
   /**
-   * 注入全局样式
+   * 注入全局样式（幂等且可更新）
+   * 如果样式已存在，则更新其内容，确保最新规则（例如 tooltip 修复）生效
    */
   static inject() {
-    // 避免重复注入
-    if (this.isInjected || document.getElementById(this.styleId)) {
+    const existing = document.getElementById(this.styleId);
+    const cssText = this.getStyleContent();
+
+    if (existing) {
+      // 更新已有样式内容，避免旧版规则残留（如 pointer-events: none）
+      if (existing.textContent !== cssText) {
+        existing.textContent = cssText;
+        console.log('FlomoUI 样式已更新');
+      }
+      this.isInjected = true;
       return;
     }
 
     const style = document.createElement('style');
     style.id = this.styleId;
-    style.textContent = this.getStyleContent();
-    
+    style.textContent = cssText;
     document.head.appendChild(style);
     this.isInjected = true;
     console.log('FlomoUI 样式已注入');
@@ -405,7 +413,7 @@ window.FlomoUI.Styles = class Styles {
         background: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,.18));
         border-radius: 3px 3px 0 0;
         min-height: 2px;
-        pointer-events: none;
+        pointer-events: auto; /* 允许鼠标悬浮触发原生title提示 */
         transition: all 0.2s ease;
       }
 
@@ -481,6 +489,86 @@ window.FlomoUI.Styles = class Styles {
         font-size: 12px;
         color: #666;
         margin-top: 8px;
+      }
+
+      /* 焦点模式指示器样式 */
+      .focus-mode-indicator {
+        margin-top: 8px;
+        padding: 6px 12px;
+        background: rgba(0,0,0,0.05);
+        border-radius: 6px;
+        font-size: 12px;
+        color: #666;
+        text-align: center;
+        transition: all 0.2s ease;
+      }
+
+      .focus-mode-indicator.focus {
+        background: rgba(255, 193, 7, 0.1);
+        color: #856404;
+      }
+
+      .focus-mode-indicator.balanced {
+        background: rgba(0, 123, 255, 0.1);
+        color: #004085;
+      }
+
+      .focus-mode-indicator.detail {
+        background: rgba(40, 167, 69, 0.1);
+        color: #155724;
+      }
+
+      /* 三段式焦点范围提示样式 */
+      .focus-range-guide {
+        display: flex;
+        gap: 4px;
+        margin: 8px 0 16px;
+        font-size: 11px;
+      }
+
+      .range-segment {
+        flex: 1;
+        text-align: center;
+        padding: 4px 6px;
+        border-radius: 4px;
+        transition: all 0.2s ease;
+        cursor: pointer;
+      }
+
+      .range-segment:hover {
+        opacity: 0.8;
+        transform: translateY(-1px);
+      }
+
+      .range-segment.focus {
+        background: rgba(255, 193, 7, 0.1);
+        color: #856404;
+      }
+
+      .range-segment.balanced {
+        background: rgba(0, 123, 255, 0.1);
+        color: #004085;
+      }
+
+      .range-segment.detail {
+        background: rgba(40, 167, 69, 0.1);
+        color: #155724;
+      }
+
+      .range-segment.active {
+        background-color: var(--accent);
+        color: white;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+
+      .range-label {
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+
+      .range-desc {
+        opacity: 0.8;
+        font-size: 10px;
       }
 
       /* 置信度滑块容器 - 与原始实现完全一致 */

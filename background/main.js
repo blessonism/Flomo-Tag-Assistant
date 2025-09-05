@@ -273,20 +273,35 @@ class BackgroundManager {
         await OpenAIService.initialize();
       }
 
-      // 调用OpenAI获取推荐
+      // 调用OpenAI获取推荐（集成动态标签数量）
       const recommendations = await OpenAIService.getTagRecommendations(
         combinedContent,
         existingTags,
         {
-          inLibraryCount: 3,
-          outOfLibraryCount: 3,
-          confidenceThreshold: options.confidenceThreshold || 0.7
+          focusRange: options.focusRange || 70,                    // 传递焦点范围
+          confidenceThreshold: options.confidenceThreshold || 0.7,
+          // 移除硬编码的数量，让OpenAI服务动态计算
+          // inLibraryCount: 3,
+          // outOfLibraryCount: 3,
         }
       );
 
+      // 收集置信度数据用于直方图
+      const allRecommendations = [
+        ...(recommendations.inLibrary || []),
+        ...(recommendations.outOfLibrary || [])
+      ];
+      const confidenceData = allRecommendations.map(item => item.confidence || 0.5);
+
+      console.log('[TagRecommendations] 使用焦点范围:', options.focusRange);
+      console.log('[TagRecommendations] 生成标签数量:', allRecommendations.length);
+      console.log('[TagRecommendations] 置信度数据:', confidenceData);
+
       return {
         inLibrary: recommendations.inLibrary || [],
-        outOfLibrary: recommendations.outOfLibrary || []
+        outOfLibrary: recommendations.outOfLibrary || [],
+        confidenceData: confidenceData, // 新增：用于直方图更新
+        focusRange: options.focusRange  // 新增：返回使用的焦点范围
       };
       
     } catch (error) {
@@ -705,11 +720,25 @@ class BackgroundManager {
   }
 
   /**
-   * 读取用户标签库
+   * 读取用户标签库 - 优化版：优先从标签库获取
    */
   async handleGetUserTags() {
     try {
+      // 优先方案：从新版标签库获取（性能最优，数据最新）
+      try {
+        const library = await this.tagLibraryHandler.getTagLibrary();
+        if (library?.tags && Array.isArray(library.tags) && library.tags.length > 0) {
+          const tagNames = library.tags.map(tag => tag.name || tag).filter(Boolean);
+          console.log('[BG] 从标签库获取用户标签:', tagNames.length, '个');
+          return tagNames;
+        }
+      } catch (error) {
+        console.warn('[BG] 标签库获取失败，使用备用方案:', error.message);
+      }
+
+      // 备用方案：从旧版存储获取
       const tags = await StorageManager.getUserTags();
+      console.log('[BG] 从旧版存储获取用户标签:', (tags || []).length, '个');
       return tags || [];
     } catch (error) {
       const info = ErrorHandler.handleError(error, 'handleGetUserTags');

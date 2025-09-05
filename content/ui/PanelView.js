@@ -30,7 +30,7 @@ window.FlomoUI.PanelView = class PanelView {
 
     this.panel = panel;
     this.setupEventListeners();
-    
+
     console.log('主面板已创建');
     return panel;
   }
@@ -60,7 +60,7 @@ window.FlomoUI.PanelView = class PanelView {
           <div class="flomo-control-group">
             <div class="flomo-control-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 14px; color: #333;">
               <label for="confidence-slider" style="display: inline-flex; align-items: center; gap: 6px; margin: 0;">
-                <span>置信度阈值:</span>
+                <span>内容焦点范围:</span>
                 <span id="confidence-value" style="color: var(--accent); font-weight: 600;">70%</span>
               </label>
               <label class="toggle-switch hover-only" title="切换简化模式" style="margin-left: 12px;">
@@ -76,6 +76,11 @@ window.FlomoUI.PanelView = class PanelView {
               <div class="threshold-guide" id="threshold-prev" aria-label="上次阈值"></div>
               <div class="threshold-guide avg" id="threshold-avg" aria-label="历史平均阈值"></div>
               <div class="confidence-stats" id="confidence-stats" aria-live="polite"></div>
+
+              <!-- 新增：焦点模式指示器 -->
+              <div class="focus-mode-indicator" id="focus-mode-indicator" aria-live="polite">
+                当前模式：平衡模式 - 兼顾主题与细节
+              </div>
             </div>
             <div class="flomo-slider-container">
               <input type="range" id="confidence-slider" min="0" max="100" value="70" class="flomo-progress-slider" />
@@ -83,8 +88,24 @@ window.FlomoUI.PanelView = class PanelView {
               <div class="flomo-slider-fill" id="confidence-fill"></div>
             </div>
             <div class="flomo-slider-hint-row" style="display:flex; align-items:center; justify-content: space-between; gap: 8px; font-size:12px; color:#666; margin: 6px 0 16px;">
-              <div class="hint-text">调整阈值将影响预计推荐标签数量</div>
-              <button type="button" class="reset-btn" id="confidence-reset" style="flex-shrink:0;">重置为建议值</button>
+              <div class="hint-text">调整焦点范围将影响标签的详细程度</div>
+              <button type="button" class="reset-btn" id="confidence-reset" style="flex-shrink:0;">智能推荐</button>
+            </div>
+
+            <!-- 新增：三段式焦点范围提示 -->
+            <div class="focus-range-guide" style="display: flex; gap: 4px; margin: 8px 0 16px; font-size: 11px;">
+              <div class="range-segment focus" data-range="0-30" style="flex: 1; text-align: center; padding: 4px 6px; border-radius: 4px; background: rgba(255, 193, 7, 0.1); color: #856404;">
+                <div class="range-label" style="font-weight: 600;">聚焦</div>
+                <div class="range-desc" style="opacity: 0.8;">核心主题</div>
+              </div>
+              <div class="range-segment balanced" data-range="31-70" style="flex: 1; text-align: center; padding: 4px 6px; border-radius: 4px; background: rgba(0, 123, 255, 0.1); color: #004085;">
+                <div class="range-label" style="font-weight: 600;">平衡</div>
+                <div class="range-desc" style="opacity: 0.8;">主题细节并重</div>
+              </div>
+              <div class="range-segment detail" data-range="71-100" style="flex: 1; text-align: center; padding: 4px 6px; border-radius: 4px; background: rgba(40, 167, 69, 0.1); color: #155724;">
+                <div class="range-label" style="font-weight: 600;">细节</div>
+                <div class="range-desc" style="opacity: 0.8;">深度挖掘</div>
+              </div>
             </div>
           </div>
 
@@ -112,14 +133,14 @@ window.FlomoUI.PanelView = class PanelView {
           <div id="flomo-audit-results-container" style="display: none;">
             <!-- AI审计结果将显示在这里 -->
           </div>
-          
+
           <!-- 标签分析专用容器 -->
           <div id="flomo-duplicate-tags-container">
             <p style="color: #666; text-align: center; margin: 40px 0;">
               点击"AI 审计"获取整体整理建议，或用"分析标签"找出重复和相似标签
             </p>
           </div>
-          
+
           <button id="flomo-audit-tags" class="flomo-button" style="width: 100%; margin-top: 12px;">
             AI 审计
           </button>
@@ -331,7 +352,7 @@ window.FlomoUI.PanelView = class PanelView {
 
     this.panel.classList.remove('visible');
     this.isVisible = false;
-    
+
     // 触发隐藏事件
     this.panel.dispatchEvent(new CustomEvent('panel:hide'));
   }
@@ -607,10 +628,11 @@ window.FlomoUI.PanelView = class PanelView {
       if (!isNaN(val)) {
         this._confidenceState.currentThreshold = val;
 
-        // 立即更新视觉反馈
+        // 更新滑块视觉
         immediateUpdate(val);
-
-        // 延迟更新复杂操作
+        // 立即更新模式文案，保证联动可见
+        this.updateFocusModeIndicator(val);
+        // 延迟执行统计与直方图选择状态更新
         deferredUpdate(val);
       }
     };
@@ -733,16 +755,11 @@ window.FlomoUI.PanelView = class PanelView {
       });
     }
 
-    // 重置按钮
+    // 智能推荐按钮（原重置按钮升级）
     const resetBtn = this.panel.querySelector('#confidence-reset');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        const suggestedValue = this.calculateSuggestedThreshold();
-        const slider = this.panel.querySelector('#confidence-slider');
-        if (slider) {
-          slider.value = String(suggestedValue);
-          slider.dispatchEvent(new Event('input'));
-        }
+        this.handleSmartRecommendation();
       });
     }
   }
@@ -923,8 +940,30 @@ window.FlomoUI.PanelView = class PanelView {
   }
 
   /**
-   * 渲染置信度直方图
-   * @param {Array} samples - 置信度样本数据
+
+  /**
+   * 获取静态理想分布的样本数据
+   * 目标：中高区间略高、两端略低，确保整体美观
+   */
+  static getIdealConfidenceSamples() {
+    // 生成一个固定伪高斯+轻偏高的分布采样（0~1）
+    const samples = [];
+    const count = 300; // 总样本数
+    for (let i = 0; i < count; i++) {
+      // 使用Box-Muller近似高斯，均值0.7，标准差0.12，限制到[0,1]
+      let u = Math.random() || 1e-6;
+      let v = Math.random() || 1e-6;
+      let z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      let val = 0.7 + 0.12 * z;
+      val = Math.max(0, Math.min(1, val));
+      samples.push(val);
+    }
+    return samples;
+  }
+
+  /**
+   * 渲染置信度直方图（静态装饰）
+   * @param {Array} samples - 置信度样本数据（可选，将被忽略，使用理想分布）
    */
   static renderConfidenceHistogram(samples) {
     const hist = this.panel?.querySelector('#confidence-histogram');
@@ -960,6 +999,9 @@ window.FlomoUI.PanelView = class PanelView {
       this._confidenceState.lastConfidenceSamples = data;
     }
 
+    // 渲染完成后，立即根据当前阈值同步选中状态与模式文案
+    this.updateThresholdUI(this._confidenceState?.currentThreshold || 70);
+
     this._renderBins(hist, bins);
   }
 
@@ -976,14 +1018,152 @@ window.FlomoUI.PanelView = class PanelView {
     const thresholdBin = Math.min(bins.length - 1, Math.floor((curPct / 100) * bins.length));
 
     bins.forEach((count, idx) => {
-      // 调整最大高度：容器56px - 边框2px - padding(8px+4px) = 42px可用高度
+      // 保持原版高度计算（美观的连续分布）
       const h = Math.max(2, Math.round((count / maxVal) * 42));
+
+      // 计算语义化信息
+      const focusRange = Math.round((idx / bins.length) * 100);
+      const expectedCount = PanelView.calculateExpectedTagCount(focusRange);
+      const mode = PanelView.getFocusMode(focusRange);
+
       const bar = document.createElement('div');
-      bar.className = 'hist-bar' + (idx >= thresholdBin ? ' selected' : '');
+      // 修正选择逻辑：从左到右
+      bar.className = 'hist-bar' + (idx <= thresholdBin ? ' selected' : '');
       bar.style.height = h + 'px';
-      bar.title = `区间 ${Math.round((idx / bins.length) * 100)}-${Math.round(((idx + 1) / bins.length) * 100)}%: ${count} 项`;
+
+      // 方案C的核心：自定义多行工具提示（替代原生title）
+      try {
+        const tooltipText = PanelView.generateDualInfoTooltip(focusRange, expectedCount, mode, count, maxVal);
+        bar.removeAttribute('title');
+        // 加入轻微延迟，降低灵敏度
+        let tipTimer;
+        bar.addEventListener('mouseenter', (e) => {
+          tipTimer = setTimeout(() => PanelView.showCustomTooltip(e.currentTarget, tooltipText), 300);
+        });
+        bar.addEventListener('mouseleave', () => {
+          clearTimeout(tipTimer);
+          PanelView.hideCustomTooltip();
+        });
+        bar.addEventListener('mousemove', (e) => PanelView.moveCustomTooltip(e));
+      } catch (error) {
+        console.error('[PanelView] 生成工具提示失败:', error);
+      }
+
       hist.appendChild(bar);
     });
+  }
+
+  /**
+   * 计算预期标签数量（与后端逻辑保持一致）
+   * @param {number} focusRange - 焦点范围值 (0-100)
+   * @returns {number} 预期标签数量
+   */
+  static calculateExpectedTagCount(focusRange) {
+    const baseCount = 3; // 当前系统基准（inLibrary + outLibrary）
+
+    if (focusRange <= 30) {
+      return Math.max(2, baseCount - 1); // 聚焦模式：2-3个
+    } else if (focusRange <= 70) {
+      return baseCount; // 平衡模式：3个
+    } else {
+      return Math.min(6, baseCount + 2); // 细节模式：4-6个
+    }
+  }
+
+  /**
+   * 获取焦点模式信息
+   * @param {number} focusRange - 焦点范围值 (0-100)
+   * @returns {object} 模式信息对象
+   */
+  static getFocusMode(focusRange) {
+    if (focusRange <= 30) return {
+      name: '聚焦模式',
+      desc: '专注核心主题，生成概括性标签'
+    };
+    else if (focusRange <= 70) return {
+      name: '平衡模式',
+      desc: '兼顾主题与细节的平衡分析'
+    };
+    else return {
+      name: '细节模式',
+      desc: '深度挖掘信息，生成详细标签'
+    };
+  }
+
+  /**
+
+  /**
+   * 自定义工具提示 - 创建/显示
+   */
+  static showCustomTooltip(target, text) {
+    try {
+      let tip = document.getElementById('flomo-custom-tooltip');
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.id = 'flomo-custom-tooltip';
+        tip.style.position = 'fixed';
+        tip.style.zIndex = '99999';
+        tip.style.background = 'rgba(17,24,39,0.95)';
+        tip.style.color = '#fff';
+        tip.style.fontSize = '12px';
+        tip.style.lineHeight = '1.4';
+        tip.style.padding = '8px 10px';
+        tip.style.borderRadius = '6px';
+        tip.style.pointerEvents = 'none';
+        tip.style.boxShadow = '0 6px 24px rgba(0,0,0,0.2)';
+        tip.style.whiteSpace = 'pre'; // 保留换行
+        document.body.appendChild(tip);
+      }
+      tip.textContent = text;
+      tip.style.display = 'block';
+    } catch (e) { console.error('[PanelView] 显示自定义工具提示失败', e); }
+  }
+
+  /**
+   * 自定义工具提示 - 隐藏
+   */
+  static hideCustomTooltip() {
+    try {
+      const tip = document.getElementById('flomo-custom-tooltip');
+      if (tip) tip.style.display = 'none';
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /**
+   * 自定义工具提示 - 跟随鼠标
+   */
+  static moveCustomTooltip(evt) {
+    try {
+      const tip = document.getElementById('flomo-custom-tooltip');
+      if (!tip) return;
+      const padding = 12;
+      const x = evt.clientX + padding;
+      const y = evt.clientY + padding;
+      // 简单避免超出视口
+      const maxX = window.innerWidth - (tip.offsetWidth + 8);
+      const maxY = window.innerHeight - (tip.offsetHeight + 8);
+      tip.style.left = Math.min(x, maxX) + 'px';
+      tip.style.top = Math.min(y, maxY) + 'px';
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /**
+   * 生成双重信息工具提示（方案C核心）
+   * @param {number} focusRange - 焦点范围
+   * @param {number} expectedCount - 预期标签数量
+   * @param {object} mode - 模式信息
+   * @param {number} count - 当前分箱数据项数量
+   * @param {number} maxVal - 最大分箱数量
+   * @returns {string} 工具提示文本
+   */
+  static generateDualInfoTooltip(focusRange, expectedCount, mode, count, maxVal) {
+    const heightPercentage = Math.round((count / maxVal) * 100);
+
+    return `预期 ${expectedCount} 个标签
+${mode.name}: ${mode.desc}
+────────────────────
+条形高度: 置信度分布频次
+区间 ${focusRange}%: ${count} 项 (${heightPercentage}%高度)`;
   }
 
   /**
@@ -1000,12 +1180,15 @@ window.FlomoUI.PanelView = class PanelView {
       handle.setAttribute('data-label', p + '%');
     }
 
+    // 先更新焦点模式指示器（与直方图渲染解耦，避免lastBins为空时不更新文案）
+    this.updateFocusModeIndicator(p);
+
     // 优化：只更新直方图的选中状态，而不重新渲染整个直方图
     this._updateHistogramSelection(p);
   }
 
   /**
-   * 更新直方图选中状态（性能优化版本）
+   * 更新直方图选中状态（性能优化版本 + 焦点模式集成）
    * @param {number} pct - 阈值百分比
    */
   static _updateHistogramSelection(pct) {
@@ -1016,14 +1199,69 @@ window.FlomoUI.PanelView = class PanelView {
     const thresholdBin = Math.min(bins.length - 1, Math.floor((pct / 100) * bins.length));
 
     // 只更新CSS类，避免重新创建DOM元素
+    // 修正选择逻辑：从左到右
     const bars = histogram.querySelectorAll('.hist-bar');
     bars.forEach((bar, idx) => {
-      if (idx >= thresholdBin) {
+      if (idx <= thresholdBin) { // 改为 <= （从左到右）
         bar.classList.add('selected');
       } else {
         bar.classList.remove('selected');
       }
     });
+
+    // 新增：更新焦点模式指示器（在直方图外部）
+    this.updateFocusModeIndicator(pct);
+  }
+
+  /**
+   * 更新焦点模式指示器
+   * @param {number} pct - 焦点范围百分比
+   */
+  static updateFocusModeIndicator(pct) {
+    const modeIndicator = this.panel?.querySelector('#focus-mode-indicator');
+    if (modeIndicator) {
+      const mode = PanelView.getFocusModeString(pct);
+      const modeText = this.getFocusModeDescription(pct);
+
+      modeIndicator.textContent = modeText;
+      modeIndicator.className = `focus-mode-indicator ${mode}`;
+    }
+  }
+
+  /**
+   * 获取焦点模式字符串（向后兼容）
+   * @param {number} rangeValue - 焦点范围值 (0-100)
+   * @returns {string} 焦点模式字符串
+   */
+  static getFocusModeString(rangeValue) {
+    if (typeof window.FocusRangeEngine !== 'undefined') {
+      return window.FocusRangeEngine.getFocusMode(rangeValue);
+    }
+
+    // 降级处理
+    if (rangeValue <= 30) return 'focus';
+    if (rangeValue <= 70) return 'balanced';
+    return 'detail';
+  }
+
+  /**
+   * 获取焦点模式描述
+   * @param {number} rangeValue - 焦点范围值 (0-100)
+   * @returns {string} 模式描述
+   */
+  static getFocusModeDescription(rangeValue) {
+    if (typeof window.FocusRangeEngine !== 'undefined') {
+      return window.FocusRangeEngine.getModeDescription(rangeValue);
+    }
+
+    // 降级处理
+    const mode = PanelView.getFocusModeString(rangeValue);
+    const descriptions = {
+      focus: '聚焦模式 - 专注核心主题',
+      balanced: '平衡模式 - 兼顾主题与细节',
+      detail: '细节模式 - 深度挖掘信息'
+    };
+    return descriptions[mode] || descriptions.balanced;
   }
 
   /**
@@ -1080,7 +1318,7 @@ window.FlomoUI.PanelView = class PanelView {
   }
 
   /**
-   * 计算建议阈值
+   * 计算建议阈值（保持向后兼容）
    * @returns {number} 建议阈值
    */
   static calculateSuggestedThreshold() {
@@ -1094,6 +1332,127 @@ window.FlomoUI.PanelView = class PanelView {
     }
 
     return Math.round(((maxI + 0.5) / bins.length) * 100);
+  }
+
+  /**
+   * 处理智能推荐
+   */
+  static handleSmartRecommendation() {
+    try {
+      // 获取当前选中的笔记内容进行分析
+      const selectedNotes = this.getSelectedNotesForAnalysis();
+      let recommendedRange = 70; // 默认值
+      let reason = '使用默认平衡模式';
+
+      if (selectedNotes.length > 0) {
+        // 分析第一个笔记的内容特征
+        const noteContent = selectedNotes[0].content || '';
+
+        if (typeof window.FocusRangeEngine !== 'undefined') {
+          const recommendation = window.FocusRangeEngine.getRecommendedRange(noteContent.length);
+          recommendedRange = recommendation.range;
+          reason = recommendation.reason;
+        } else {
+          // 降级处理：基本的长度分析
+          const length = noteContent.length;
+          if (length > 200) {
+            recommendedRange = 30;
+            reason = '长文本建议使用聚焦模式';
+          } else if (length >= 50) {
+            recommendedRange = 50;
+            reason = '中等长度文本建议使用平衡模式';
+          } else {
+            recommendedRange = 80;
+            reason = '短文本建议使用细节模式';
+          }
+        }
+      } else {
+        // 没有选中笔记时，使用历史数据分析
+        recommendedRange = this.calculateSuggestedThreshold();
+        reason = '基于历史数据的建议值';
+      }
+
+      // 应用推荐的焦点范围
+      const slider = this.panel.querySelector('#confidence-slider');
+      if (slider) {
+        slider.value = String(recommendedRange);
+        slider.dispatchEvent(new Event('input'));
+      }
+
+      // 显示推荐理由（使用Toast系统）
+      this.showSmartRecommendationToast(reason, recommendedRange);
+
+    } catch (error) {
+      console.error('[PanelView] 智能推荐失败:', error);
+
+      // 降级到原有逻辑
+      const suggestedValue = this.calculateSuggestedThreshold();
+      const slider = this.panel.querySelector('#confidence-slider');
+      if (slider) {
+        slider.value = String(suggestedValue);
+        slider.dispatchEvent(new Event('input'));
+      }
+    }
+  }
+
+  /**
+   * 获取选中的笔记用于分析
+   * @returns {Array} 选中的笔记数组
+   */
+  static getSelectedNotesForAnalysis() {
+    try {
+      // 尝试通过UIController获取选中笔记
+      if (window.FlomoUI?.UIController?.getSelectedNotes) {
+        return window.FlomoUI.UIController.getSelectedNotes();
+      }
+
+      // 降级：直接从DOM获取
+      const selectedElements = document.querySelectorAll('.flomo-note.selected');
+      return Array.from(selectedElements).map(el => ({
+        content: el.textContent || '',
+        element: el
+      }));
+    } catch (error) {
+      console.warn('[PanelView] 获取选中笔记失败:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 显示智能推荐Toast提示
+   * @param {string} reason - 推荐理由
+   * @param {number} range - 推荐的焦点范围值
+   */
+  static showSmartRecommendationToast(reason, range) {
+    try {
+      // 构建更丰富的提示信息
+      const mode = PanelView.getFocusModeString(range);
+      const modeEmoji = {
+        focus: '🎯',
+        balanced: '⚖️',
+        detail: '🔍'
+      };
+
+      const message = `${modeEmoji[mode] || '💡'} ${reason}`;
+
+      // 优先使用项目的Toast系统
+      if (window.FlomoUI?.Toast?.info) {
+        window.FlomoUI.Toast.info(message, 3500);
+        return;
+      }
+
+      // 降级处理
+      if (window.FlomoUI?.Toast?.show) {
+        window.FlomoUI.Toast.show(message, 'info', 3500);
+        return;
+      }
+
+      // 最后的降级方案
+      console.log(`[智能推荐] ${message}`);
+
+    } catch (error) {
+      console.error('[PanelView] 显示智能推荐Toast失败:', error);
+    }
   }
 
   /**

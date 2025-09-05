@@ -68,7 +68,7 @@ window.FlomoUI.UIController = class UIController {
     // 创建工具栏按钮
     if (window.FlomoUI?.ToolbarButton) {
       this.components.toolbarButton = window.FlomoUI.ToolbarButton.create();
-      
+
       // 监听工具栏按钮点击
       this.components.toolbarButton.addEventListener('toolbar:click', () => {
         this.toggleMainPanel();
@@ -78,7 +78,7 @@ window.FlomoUI.UIController = class UIController {
     // 创建主面板
     if (window.FlomoUI?.PanelView) {
       this.components.panel = window.FlomoUI.PanelView.create();
-      
+
       // 监听面板事件
       this.components.panel.addEventListener('panel:show', () => {
         this.onPanelShow();
@@ -105,7 +105,7 @@ window.FlomoUI.UIController = class UIController {
   static async initializeMinimalTagLibrary() {
     try {
       console.log('[UIController] 初始化极简标签库');
-      
+
       if (window.minimalTagManager) {
         await window.minimalTagManager.initialize();
         console.log('[UIController] 极简标签库初始化完成');
@@ -219,7 +219,7 @@ window.FlomoUI.UIController = class UIController {
   static setupPageObserver() {
     if (window.FlomoDOM?.ChangeObserver) {
       window.FlomoDOM.ChangeObserver.initialize();
-      
+
       window.FlomoDOM.ChangeObserver.on('notesChanged', (data) => {
         this.onNotesChanged(data);
       });
@@ -286,7 +286,7 @@ window.FlomoUI.UIController = class UIController {
    */
   static onTabSwitch(tabName) {
     this.currentTab = tabName;
-    
+
     // 根据Tab类型执行相应的初始化
     switch (tabName) {
       case 'recommend':
@@ -379,7 +379,7 @@ window.FlomoUI.UIController = class UIController {
   static onPageChanged() {
     // 重新检测页面类型
     this.detectPageType();
-    
+
     // 刷新UI
     if (window.FlomoUI?.PanelView?.isShown()) {
       this.refreshCurrentTab();
@@ -392,7 +392,7 @@ window.FlomoUI.UIController = class UIController {
    */
   static onConfigChanged(config) {
     console.log('配置发生变化:', config);
-    
+
     // 根据配置更新UI
     this.updateUIFromConfig(config);
   }
@@ -431,7 +431,7 @@ window.FlomoUI.UIController = class UIController {
   static detectPageType() {
     if (window.FlomoDOM?.PageAdapter) {
       const pageInfo = window.FlomoDOM.PageAdapter.getKeyElements();
-      
+
       // 根据页面类型调整UI
       this.adaptUIForPageType(pageInfo.pageType);
     }
@@ -489,12 +489,12 @@ window.FlomoUI.UIController = class UIController {
 
   /**
    * 处理获取推荐 - 极致健壮版本
-   * 需求1：从现有标签库匹配3个最符合的标签 
+   * 需求1：从现有标签库匹配3个最符合的标签
    * 需求2：AI生成3个不在标签库中的新标签
    */
   static async handleGetRecommendations(forceRefresh = false) {
     let selectedNotes = [];
-    
+
     try {
       // 获取选中的笔记
       selectedNotes = this.getSelectedNotes();
@@ -516,29 +516,30 @@ window.FlomoUI.UIController = class UIController {
         data: {
           notes: selectedNotes,
           existingTags,
-          options: {
+          options: this.normalizeRecommendationOptions({
             confidenceThreshold: this.getConfidenceThreshold() || 0.7,
+            focusRange: this.getFocusRange() || 70,
             forceRefresh,
             maxSuggestions: 6
-          }
+          })
         }
       }, 45000); // 更长的超时时间
 
       if (response?.success) {
         this.displayRecommendations(response.data);
-        
+
         // 智能反馈消息
-        const message = response.data.fallback 
+        const message = response.data.fallback
           ? '💡 已启用本地推荐模式'
-          : '✨ 成功插入标签完成';
+          : '✨ AI分析标签推荐成功';
         window.FlomoUI?.Toast?.success(message);
       } else {
         throw new Error(response?.error || 'AI推荐失败');
       }
-      
+
     } catch (error) {
       console.error('[UIController] 获取推荐失败:', error);
-      
+
       // 🎯 智能错误处理和用户引导
       this.handleRecommendationError(error, selectedNotes.length);
     }
@@ -573,40 +574,53 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
-   * 🔄 极致健壮的标签库获取
+   * 🔄 优化的标签库获取 - 直接从标签库获取，避免DOM扫描
    */
   static async getExistingTagsRobust() {
     const fallbackTags = ['工作', '学习', '思考', '生活', '想法'];
-    
+
     try {
-      // 尝试1：从用户标签库获取
+      // 优先方案：直接从标签库获取（性能最优）
       try {
-        const userTags = await this.sendMessageWithTimeout({ type: 'GET_USER_TAGS' }, 8000);
+        const response = await this.sendMessageWithTimeout({
+          type: 'GET_TAG_LIBRARY'
+        }, 8000);
+
+        // 兼容标准响应封装 { success, data }
+        const library = response && typeof response === 'object' && 'data' in response ? response.data : response;
+        if (library?.tags && Array.isArray(library.tags) && library.tags.length > 0) {
+          const tagNames = library.tags.map(tag => tag.name || tag).filter(Boolean);
+          console.log('[UIController] 从标签库获取标签:', tagNames.length, '个');
+          return tagNames;
+        }
+      } catch (error) {
+        console.warn('[UIController] 标签库获取失败，尝试备用方案:', error.message);
+      }
+
+      // 备用方案1：尝试GET_USER_TAGS接口
+      try {
+        const response2 = await this.sendMessageWithTimeout({ type: 'GET_USER_TAGS' }, 6000);
+        // 兼容标准响应封装 { success, data }
+        const userTags = response2 && typeof response2 === 'object' && 'data' in response2 ? response2.data : response2;
         if (Array.isArray(userTags) && userTags.length > 0) {
-          console.log('[UIController] 成功从用户标签库获取:', userTags.length, '个标签');
+          console.log('[UIController] 从用户标签接口获取:', userTags.length, '个标签');
           return userTags;
         }
       } catch (error) {
-        console.warn('[UIController] 用户标签库获取失败，尝试其他方式:', error.message);
+        console.warn('[UIController] 用户标签接口失败:', error.message);
       }
 
-      // 尝试2：从DOMManager获取
-      const domTags = window.DOMManager?.extractAllUserTags();
+      // 备用方案2：仅在必要时使用DOM扫描（避免性能损耗）
+      console.warn('[UIController] 标签库和接口都失败，使用DOM扫描作为最后手段');
+      const domTags = window.FlomoDOM?.TagExtractor?.extractAllUserTags();
       if (Array.isArray(domTags) && domTags.length > 0) {
-        console.log('[UIController] 从DOMManager获取标签:', domTags.length, '个');
+        console.log('[UIController] DOM扫描获取标签:', domTags.length, '个');
         return domTags;
       }
 
-      // 尝试3：从TagExtractor获取
-      const extractorTags = window.FlomoDOM?.TagExtractor?.extractAllUserTags();
-      if (Array.isArray(extractorTags) && extractorTags.length > 0) {
-        console.log('[UIController] 从TagExtractor获取标签:', extractorTags.length, '个');
-        return extractorTags;
-      }
-
-      console.warn('[UIController] 所有标签获取方式都失败，使用预设标签');
+      console.warn('[UIController] 所有方式都失败，使用预设标签');
       return fallbackTags;
-      
+
     } catch (error) {
       console.error('[UIController] 标签库获取彻底失败:', error);
       return fallbackTags;
@@ -623,27 +637,27 @@ window.FlomoUI.UIController = class UIController {
       '🔍 搜索最佳标签匹配...',
       '✨ 生成智能推荐...'
     ];
-    
+
     // 存储toast引用，用于主动清理
     let activeToasts = [];
-    
+
     const showMessage = (index) => {
       if (index >= messages.length) return;
-      
+
       // 显示当前消息，使用更长的持续时间以实现重叠效果
       const toast = window.FlomoUI?.Toast?.info(messages[index], 2800);
       if (toast) {
         activeToasts.push(toast);
       }
-      
+
       // 计划下一条消息
       if (index + 1 < messages.length) {
         setTimeout(() => showMessage(index + 1), 1000);
       }
     };
-    
+
     showMessage(0);
-    
+
     // 返回清理函数，供外部在需要时调用
     return () => {
       activeToasts.forEach(toast => {
@@ -722,7 +736,7 @@ window.FlomoUI.UIController = class UIController {
       window.FlomoUI?.Toast?.success('💡 已启用本地推荐模式，基于您的历史标签');
     } else if (error.message.includes('不可用') || error.message.includes('超时')) {
       window.FlomoUI?.Toast?.warning('🔄 AI服务繁忙，正在为您启用备用方案...');
-      
+
       // 3秒后尝试本地推荐
       setTimeout(async () => {
         try {
@@ -928,7 +942,7 @@ window.FlomoUI.UIController = class UIController {
         const auditData = response.data || response;
         console.log('[UIController] 即将调用 displayAuditResults，数据:', auditData);
         this.displayAuditResults(auditData);
-        
+
         // 🧹 清理智能加载状态Toast（只清理最后一条持久显示的Toast）
         if (typeof clearAuditToasts === 'function') {
           clearAuditToasts();
@@ -1613,12 +1627,338 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
-   * 获取置信度阈值
+   * 获取置信度阈值（保持向后兼容）
    * @returns {number} 置信度阈值 (0-1)
    */
   static getConfidenceThreshold() {
     const slider = this.components.panel?.querySelector('#confidence-slider');
     return slider ? parseInt(slider.value) / 100 : 0.7;
+  }
+
+  /**
+   * 获取焦点范围值
+   * @returns {number} 焦点范围值 (0-100)
+   */
+  static getFocusRange() {
+    // 查找实际的焦点范围控件
+    const possibleSelectors = [
+      '#focus-range-slider',
+      '#focusRange',
+      '.focus-range-slider',
+      'input[type="range"][name="focusRange"]',
+      '#confidence-slider' // 向后兼容
+    ];
+
+    for (const selector of possibleSelectors) {
+      const element = this.components.panel?.querySelector(selector);
+      if (element && element.value !== undefined) {
+        const value = parseInt(element.value);
+        console.log(`[UIController] 找到焦点范围控件: ${selector}, 值: ${value}`);
+        return value;
+      }
+    }
+
+    console.warn('[UIController] 未找到焦点范围控件，使用默认值70');
+    return 70;
+  }
+
+  /**
+   * 获取当前焦点模式
+   * @returns {string} 焦点模式: 'focus' | 'balanced' | 'detail'
+   */
+  static getFocusMode() {
+    const range = this.getFocusRange();
+    if (typeof window.FocusRangeEngine !== 'undefined') {
+      return window.FocusRangeEngine.getFocusMode(range);
+    }
+    // 降级处理
+    if (range <= 30) return 'focus';
+    if (range <= 70) return 'balanced';
+    return 'detail';
+  }
+
+  /**
+   * 基于笔记内容智能推荐焦点范围
+   * @param {string} noteContent - 笔记内容
+   * @returns {object} 推荐结果 { range: number, reason: string }
+   */
+  static getSmartRecommendedRange(noteContent) {
+    if (typeof window.FocusRangeEngine !== 'undefined') {
+      return window.FocusRangeEngine.getRecommendedRange(noteContent.length);
+    }
+
+    // 降级处理：基本的长度分析
+    const length = noteContent.length;
+    if (length > 200) {
+      return { range: 30, reason: '长文本建议使用聚焦模式' };
+    } else if (length >= 50) {
+      return { range: 50, reason: '中等长度文本建议使用平衡模式' };
+    } else {
+      return { range: 80, reason: '短文本建议使用细节模式' };
+    }
+  }
+
+  /**
+   * 更新焦点范围UI显示
+   * @param {number} rangeValue - 焦点范围值 (0-100)
+   */
+  static updateFocusRangeUI(rangeValue) {
+    // 保持现有的直方图更新逻辑
+    if (window.FlomoUI?.PanelView?.updateThresholdUI) {
+      window.FlomoUI.PanelView.updateThresholdUI(rangeValue);
+    }
+
+    // 更新焦点模式显示
+    this.updateFocusModeDisplay(rangeValue);
+  }
+
+  /**
+   * 更新焦点模式显示
+   * @param {number} rangeValue - 焦点范围值 (0-100)
+   */
+  static updateFocusModeDisplay(rangeValue) {
+    const modeIndicator = this.components.panel?.querySelector('#focus-mode-indicator');
+    if (modeIndicator) {
+      const mode = this.getFocusMode();
+      const modeText = this.getFocusModeDescription(rangeValue);
+
+      modeIndicator.textContent = modeText;
+      modeIndicator.className = `focus-mode-indicator ${mode}`;
+    }
+  }
+
+  /**
+   * 获取焦点模式描述
+   * @param {number} rangeValue - 焦点范围值 (0-100)
+   * @returns {string} 模式描述
+   */
+  static getFocusModeDescription(rangeValue) {
+    if (typeof window.FocusRangeEngine !== 'undefined') {
+      return window.FocusRangeEngine.getModeDescription(rangeValue);
+    }
+
+    // 降级处理
+    const mode = this.getFocusMode();
+    const descriptions = {
+      focus: '聚焦模式 - 专注核心主题',
+      balanced: '平衡模式 - 兼顾主题与细节',
+      detail: '细节模式 - 深度挖掘信息'
+    };
+    return descriptions[mode] || descriptions.balanced;
+  }
+
+  /**
+   * 分析笔记内容特征
+   * @param {string} content - 笔记内容
+   * @returns {object} 内容特征分析结果
+   */
+  static analyzeContentFeatures(content) {
+    if (!content || typeof content !== 'string') {
+      return {
+        length: 0,
+        hasComplexStructure: false,
+        hasDetailedDescription: false,
+        hasListStructure: false,
+        hasQuestions: false,
+        complexity: 'simple'
+      };
+    }
+
+    const length = content.length;
+    const hasComplexStructure = /[。！？].*[。！？]/.test(content); // 多句子
+    const hasDetailedDescription = /[，、；：]/.test(content); // 详细描述
+    const hasListStructure = /[1-9]\.|[一二三四五六七八九十]、|[-*•]/.test(content); // 列表结构
+    const hasQuestions = /[？?]/.test(content); // 包含问题
+
+    // 计算复杂度
+    let complexity = 'simple';
+    if (length > 200 || hasComplexStructure) {
+      complexity = 'complex';
+    } else if (length > 50 || hasDetailedDescription || hasListStructure) {
+      complexity = 'medium';
+    }
+
+    return {
+      length,
+      hasComplexStructure,
+      hasDetailedDescription,
+      hasListStructure,
+      hasQuestions,
+      complexity
+    };
+  }
+
+  /**
+   * 基于内容特征获取智能推荐
+   * @param {string} content - 笔记内容
+   * @returns {object} 推荐结果 { range: number, reason: string, confidence: number }
+   */
+  static getContentBasedRecommendation(content) {
+    if (typeof window.FocusRangeEngine !== 'undefined') {
+      return window.FocusRangeEngine.getAdvancedRecommendation(content);
+    }
+
+    // 降级处理：基于内容特征的基本推荐
+    const features = this.analyzeContentFeatures(content);
+    let range = 70;
+    let reason = '使用默认平衡模式';
+    let confidence = 0.7;
+
+    if (features.complexity === 'complex') {
+      range = 30;
+      reason = '复杂内容建议使用聚焦模式，专注核心要点';
+      confidence = 0.8;
+    } else if (features.complexity === 'simple' && features.length < 50) {
+      range = 80;
+      reason = '简短内容建议使用细节模式，深度挖掘信息';
+      confidence = 0.8;
+    } else {
+      range = 50;
+      reason = '中等复杂度内容建议使用平衡模式';
+      confidence = 0.9;
+    }
+
+    // 根据特殊特征调整
+    if (features.hasListStructure) {
+      range = Math.min(90, range + 15);
+      reason += '，检测到列表结构，建议提取更多细节';
+      confidence = Math.min(0.95, confidence + 0.1);
+    }
+
+    if (features.hasQuestions && features.length < 100) {
+      range = Math.min(90, range + 10);
+      reason += '，检测到问题内容，建议深度分析';
+      confidence = Math.min(0.95, confidence + 0.05);
+    }
+
+    return {
+      range: Math.round(range),
+      reason,
+      confidence: Math.round(confidence * 100) / 100
+    };
+  }
+
+  /**
+   * 批量分析多个笔记的推荐焦点范围
+   * @param {Array} notes - 笔记数组
+   * @returns {object} 综合推荐结果
+   */
+  static getBatchContentRecommendation(notes) {
+    if (!notes || notes.length === 0) {
+      return {
+        range: 70,
+        reason: '未选择笔记，使用默认平衡模式',
+        confidence: 0.5
+      };
+    }
+
+    // 分析所有笔记的特征
+    const allFeatures = notes.map(note => {
+      const content = note.content || note.textContent || '';
+      return this.analyzeContentFeatures(content);
+    });
+
+    // 计算平均长度和特征统计
+    const avgLength = allFeatures.reduce((sum, f) => sum + f.length, 0) / allFeatures.length;
+    const complexCount = allFeatures.filter(f => f.complexity === 'complex').length;
+    const simpleCount = allFeatures.filter(f => f.complexity === 'simple').length;
+    const hasListCount = allFeatures.filter(f => f.hasListStructure).length;
+    const hasQuestionCount = allFeatures.filter(f => f.hasQuestions).length;
+
+    let range = 70;
+    let reason = '批量分析建议使用平衡模式';
+    let confidence = 0.7;
+
+    // 基于批量特征决定推荐
+    if (complexCount > notes.length * 0.6) {
+      range = 35;
+      reason = '多数为复杂内容，建议使用聚焦模式';
+      confidence = 0.85;
+    } else if (simpleCount > notes.length * 0.6 && avgLength < 80) {
+      range = 75;
+      reason = '多数为简短内容，建议使用细节模式';
+      confidence = 0.85;
+    } else if (hasListCount > notes.length * 0.4) {
+      range = 65;
+      reason = '检测到较多列表结构，建议偏向细节模式';
+      confidence = 0.8;
+    }
+
+    return {
+      range: Math.round(range),
+      reason: `${reason}（分析了${notes.length}个笔记）`,
+      confidence
+    };
+  }
+
+  /**
+   * 向后兼容的参数处理
+   * 将旧的 confidenceThreshold 参数转换为新的 focusRange 参数
+   * @param {object} options - 原始选项对象
+   * @returns {object} 标准化后的选项对象
+   */
+  static normalizeRecommendationOptions(options = {}) {
+    const normalized = { ...options };
+
+    // 如果同时提供了 focusRange 和 confidenceThreshold，优先使用 focusRange
+    if (normalized.focusRange !== undefined) {
+      // 确保 focusRange 在有效范围内
+      normalized.focusRange = Math.max(0, Math.min(100, normalized.focusRange));
+
+      // 为了向后兼容，同时计算对应的 confidenceThreshold
+      if (normalized.confidenceThreshold === undefined) {
+        normalized.confidenceThreshold = this.focusRangeToConfidenceThreshold(normalized.focusRange);
+      }
+    } else if (normalized.confidenceThreshold !== undefined) {
+      // 如果只提供了 confidenceThreshold，转换为 focusRange
+      normalized.confidenceThreshold = Math.max(0, Math.min(1, normalized.confidenceThreshold));
+      normalized.focusRange = this.confidenceThresholdToFocusRange(normalized.confidenceThreshold);
+    } else {
+      // 如果都没有提供，使用当前UI状态
+      normalized.focusRange = this.getFocusRange() || 70;
+      normalized.confidenceThreshold = this.getConfidenceThreshold() || 0.7;
+    }
+
+    return normalized;
+  }
+
+  /**
+   * 将焦点范围转换为置信度阈值
+   * @param {number} focusRange - 焦点范围 (0-100)
+   * @returns {number} 置信度阈值 (0-1)
+   */
+  static focusRangeToConfidenceThreshold(focusRange) {
+    // 简单的线性映射：focusRange / 100
+    return Math.max(0, Math.min(1, focusRange / 100));
+  }
+
+  /**
+   * 将置信度阈值转换为焦点范围
+   * @param {number} confidenceThreshold - 置信度阈值 (0-1)
+   * @returns {number} 焦点范围 (0-100)
+   */
+  static confidenceThresholdToFocusRange(confidenceThreshold) {
+    // 简单的线性映射：confidenceThreshold * 100
+    return Math.max(0, Math.min(100, Math.round(confidenceThreshold * 100)));
+  }
+
+  /**
+   * 检测参数格式并提供兼容性警告
+   * @param {object} options - 选项对象
+   * @returns {object} 检测结果
+   */
+  static detectParameterFormat(options = {}) {
+    const hasOldFormat = options.confidenceThreshold !== undefined && options.focusRange === undefined;
+    const hasNewFormat = options.focusRange !== undefined;
+    const hasBothFormats = options.confidenceThreshold !== undefined && options.focusRange !== undefined;
+
+    return {
+      isOldFormat: hasOldFormat,
+      isNewFormat: hasNewFormat,
+      hasBothFormats: hasBothFormats,
+      needsConversion: hasOldFormat,
+      isCompatible: true // 所有格式都兼容
+    };
   }
 
   /**
@@ -1645,12 +1985,28 @@ window.FlomoUI.UIController = class UIController {
       return;
     }
 
-    // 智能选择最佳3个推荐
-    const smartTop3 = this.getSmartTop3Recommendations(allSuggestions);
-    
+    // 根据焦点范围计算预期展示数量
+    const range = this.getFocusRange() || 70;
+    const expectedTotal = window.FlomoUI?.PanelView?.calculateExpectedTagCount
+      ? window.FlomoUI.PanelView.calculateExpectedTagCount(range)
+      : 3;
+
+    // 智能选择最佳N个推荐
+    const smartTopN = this.getSmartTopNRecommendations
+      ? this.getSmartTopNRecommendations(allSuggestions, expectedTotal)
+      : this.getSmartTop3Recommendations(allSuggestions).slice(0, expectedTotal);
+
     // 计算整体匹配度
-    const overallMatchScore = Math.round(smartTop3.reduce((sum, item) => sum + (item.confidence || 0), 0) / smartTop3.length * 100);
-    
+    const overallMatchScore = Math.round(smartTopN.reduce((sum, item) => sum + (item.confidence || 0), 0) / smartTopN.length * 100);
+
+    // 直方图改为静态装饰：不再根据返回数据动态更新
+    // 此处不做任何渲染调用，保持静态展示
+
+    // 新增：记录焦点范围使用情况
+    if (data.focusRange) {
+      console.log('[UIController] 使用的焦点范围:', data.focusRange);
+    }
+
     container.innerHTML = `
       <div class="ai-magic-container">
         <div class="ai-header">
@@ -1660,16 +2016,16 @@ window.FlomoUI.UIController = class UIController {
             <div class="ai-match-score" data-score="${overallMatchScore}">${overallMatchScore}% 匹配</div>
           </div>
         </div>
-        
+
         <div class="ai-recommendations" id="ai-rec-list">
-          ${smartTop3.map((item, index) => {
+          ${smartTopN.map((item, index) => {
             const confidence = Math.round((item.confidence || 0) * 100);
             const isTop = index === 0;
             const isFromLibrary = item.source === 'library';
-            
+
             return `
-              <div class="ai-rec-item ${isTop ? 'ai-rec-primary' : ''}" 
-                   data-tag="${item.tag}" 
+              <div class="ai-rec-item ${isTop ? 'ai-rec-primary' : ''}"
+                   data-tag="${item.tag}"
                    data-confidence="${item.confidence}"
                    data-source="${item.source}"
                    data-index="${index}">
@@ -1686,7 +2042,7 @@ window.FlomoUI.UIController = class UIController {
             `;
           }).join('')}
         </div>
-        
+
         <div class="ai-actions">
           <button class="ai-btn ai-btn-secondary" id="ai-refresh-btn">
             <span class="ai-btn-icon">🎲</span>
@@ -1697,7 +2053,7 @@ window.FlomoUI.UIController = class UIController {
             <span class="ai-btn-text">添加到笔记</span>
           </button>
         </div>
-        
+
         <div class="ai-footer">
           <div class="ai-learning-hint">AI会根据您的选择不断学习和改进</div>
         </div>
@@ -1706,7 +2062,7 @@ window.FlomoUI.UIController = class UIController {
 
     // 应用动画效果
     this.animateRecommendationsIn(container);
-    
+
     // 绑定新的交互事件
     this.bindMagicRecommendationEvents(container);
   }
@@ -1719,44 +2075,96 @@ window.FlomoUI.UIController = class UIController {
   static getSmartTop3Recommendations(allSuggestions) {
     // 按置信度排序
     allSuggestions.sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
-    
+
     // 智能选择算法：平衡库内标签和AI生成标签
     const libraryTags = allSuggestions.filter(item => item.source === 'library');
     const generatedTags = allSuggestions.filter(item => item.source === 'generated');
-    
+
     const result = [];
-    
+
     // 优先选择高置信度的库内标签
     const highConfLibrary = libraryTags.filter(item => (item.confidence || 0) >= 0.8);
     result.push(...highConfLibrary.slice(0, 2));
-    
+
     // 如果库内标签不足，补充最佳的AI生成标签
     if (result.length < 3) {
       const remaining = 3 - result.length;
       const bestGenerated = generatedTags.slice(0, remaining);
       result.push(...bestGenerated);
     }
-    
-    // 如果还是不足3个，从剩余的库内标签补充
-    if (result.length < 3) {
-      const remaining = 3 - result.length;
-      const remainingLibrary = libraryTags.filter(item => !result.includes(item));
-      result.push(...remainingLibrary.slice(0, remaining));
-    }
-    
-    // 添加推荐理由
-    result.forEach((item, index) => {
-      if (index === 0 && (item.confidence || 0) >= 0.9) {
-        item.reason = '高度匹配您的写作风格';
-      } else if (item.source === 'library' && (item.confidence || 0) >= 0.8) {
-        item.reason = '基于您的标签库';
-      } else if (item.source === 'generated') {
-        item.reason = 'AI分析内容推荐';
+
+    // 根据当前焦点范围动态补充数量（仅在本地组合时使用）
+    const focusRange = this.getFocusRange() || 70;
+
+    // 使用前端可用的预期数量估算，避免依赖 window.OpenAIService
+    let expectedTotal = 3;
+    try {
+      if (window.FlomoUI?.PanelView?.calculateExpectedTagCount) {
+        expectedTotal = window.FlomoUI.PanelView.calculateExpectedTagCount(focusRange);
       }
-    });
-    
-    return result.slice(0, 3);
+    } catch (e) { /* 忽略 */ }
+
+    if (result.length < expectedTotal) {
+      const remaining = expectedTotal - result.length;
+      // 先尝试从未使用的库内标签补充，不足再用生成标签补齐
+      const remainingLibrary = libraryTags.filter(item => !result.includes(item));
+      const remainingGenerated = generatedTags.filter(item => !result.includes(item));
+      const remainingAll = [...remainingLibrary, ...remainingGenerated];
+      result.push(...remainingAll.slice(0, remaining));
+    }
+
+    return result;
   }
+
+  /**
+   * 智能选择最佳N个推荐（从原top3演进）
+   */
+  static getSmartTopNRecommendations(allSuggestions, total) {
+    try {
+      const suggestions = Array.isArray(allSuggestions) ? [...allSuggestions] : [];
+      total = Math.max(1, Math.min(10, parseInt(total) || 3));
+      // 按置信度排序
+      suggestions.sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
+      const libraryTags = suggestions.filter(item => item.source === 'library');
+      const generatedTags = suggestions.filter(item => item.source === 'generated');
+
+      const result = [];
+      // 优先选择高置信度库内标签，最多先占2个（可调）
+      const highConfLibrary = libraryTags.filter(item => (item.confidence || 0) >= 0.8);
+      result.push(...highConfLibrary.slice(0, Math.min(2, total)));
+
+      if (result.length < total) {
+        const remaining = total - result.length;
+        const bestGenerated = generatedTags.slice(0, remaining);
+        result.push(...bestGenerated);
+      }
+
+      if (result.length < total) {
+        const remaining = total - result.length;
+        const remainingAll = suggestions.filter(item => !result.includes(item));
+        result.push(...remainingAll.slice(0, remaining));
+      }
+
+      // 附上推荐理由（保持原行为）
+      result.forEach((item, index) => {
+        if (index === 0 && (item.confidence || 0) >= 0.9) {
+          item.reason = '高度匹配您的写作风格';
+        } else if (item.source === 'library' && (item.confidence || 0) >= 0.8) {
+          item.reason = '基于您的标签库';
+        } else if (item.source === 'generated') {
+          item.reason = 'AI分析内容推荐';
+        }
+      });
+
+      return result;
+    } catch (e) {
+      // 异常时退回前三
+      return (allSuggestions || []).slice(0, Math.max(1, total || 3));
+    }
+  }
+
+
+
 
   /**
    * 绑定魔法推荐交互事件
@@ -1768,7 +2176,7 @@ window.FlomoUI.UIController = class UIController {
       item.addEventListener('click', () => {
         item.classList.toggle('selected');
         this.updateMagicButtons(container);
-        
+
         // 微交互反馈
         item.style.transform = 'scale(0.98)';
         setTimeout(() => {
@@ -1783,7 +2191,7 @@ window.FlomoUI.UIController = class UIController {
       refreshBtn.addEventListener('click', async () => {
         refreshBtn.classList.add('loading');
         refreshBtn.disabled = true;
-        
+
         try {
           // 重新获取推荐，带随机因子
           await this.handleGetRecommendations(true);
@@ -1799,7 +2207,7 @@ window.FlomoUI.UIController = class UIController {
     if (smartAddBtn) {
       smartAddBtn.addEventListener('click', () => {
         const selectedItems = container.querySelectorAll('.ai-rec-item.selected');
-        
+
         if (selectedItems.length === 0) {
           // 如果没有手动选择，智能选择最佳推荐
           const topRecommendation = container.querySelector('.ai-rec-item.ai-rec-primary');
@@ -1823,7 +2231,7 @@ window.FlomoUI.UIController = class UIController {
   static updateMagicButtons(container) {
     const selectedCount = container.querySelectorAll('.ai-rec-item.selected').length;
     const smartAddBtn = container.querySelector('#ai-smart-add-btn');
-    
+
     if (smartAddBtn) {
       const btnText = smartAddBtn.querySelector('.ai-btn-text');
       if (selectedCount > 0) {
@@ -1982,7 +2390,7 @@ window.FlomoUI.UIController = class UIController {
     items.forEach((item, index) => {
       item.style.opacity = '0';
       item.style.transform = 'translateY(20px)';
-      
+
       setTimeout(() => {
         item.style.transition = 'all 0.3s ease-out';
         item.style.opacity = '1';
@@ -1999,9 +2407,9 @@ window.FlomoUI.UIController = class UIController {
     // 先隐藏AI审计容器，显示标签分析容器
     const auditContainer = document.querySelector('#flomo-audit-results-container');
     const analysisContainer = this.components.panel?.querySelector('#flomo-duplicate-tags-container');
-    
+
     if (!analysisContainer) return;
-    
+
     if (auditContainer) {
       auditContainer.style.display = 'none';
     }
@@ -2502,7 +2910,7 @@ window.FlomoUI.UIController = class UIController {
             <span style="margin-right: 8px;">🎯</span> 标签聚类分析
           </h4>
       `;
-      
+
       // 🔧 只显示有标签的聚类
       const validClusters = audit.clusters.filter(cluster => cluster.tags && cluster.tags.length > 0);
 
@@ -2550,7 +2958,7 @@ window.FlomoUI.UIController = class UIController {
           </div>
         `;
       });
-      
+
       html += '</div>';
     }
 
@@ -2568,7 +2976,7 @@ window.FlomoUI.UIController = class UIController {
             <span style="margin-right: 8px;">🏗️</span> 层级结构建议
           </h4>
       `;
-      
+
       audit.hierarchySuggestions.slice(0, 3).forEach(suggestion => {
         html += `
           <div style="margin-bottom: 12px; padding: 12px; background: white; border-radius: 8px;">
@@ -2585,7 +2993,7 @@ window.FlomoUI.UIController = class UIController {
           </div>
         `;
       });
-      
+
       html += '</div>';
     }
 
@@ -3144,13 +3552,13 @@ window.FlomoUI.UIController = class UIController {
   static async sendMessageWithTimeout(message, timeoutMs = 30000) {
     const maxRetries = 3;
     const retryDelay = 1000;
-    
+
     let response = null; // 确保在catch块中可访问
-    
+
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         console.log(`[UIController] 尝试发送消息 (${attempt}/${maxRetries}):`, message.type);
-        
+
         // 🔧 Step 1: 检查Chrome环境
         if (!this.validateChromeEnvironment()) {
           if (attempt < maxRetries) {
@@ -3172,11 +3580,11 @@ window.FlomoUI.UIController = class UIController {
 
         // 🔧 Step 3: 发送消息，带动态超时
         const dynamicTimeout = Math.min(timeoutMs + (attempt - 1) * 5000, 60000);
-        
+
         try {
           response = await Promise.race([
             chrome.runtime.sendMessage(message),
-            new Promise((_, reject) => 
+            new Promise((_, reject) =>
               setTimeout(() => reject(new Error('消息发送超时')), dynamicTimeout)
             )
           ]);
@@ -3196,25 +3604,25 @@ window.FlomoUI.UIController = class UIController {
 
       } catch (error) {
         console.warn(`[UIController] 第${attempt}次尝试失败:`, error.message);
-        
+
         // 🔧 智能错误处理：对于包含频率限制信息的响应，直接返回
         if (response && response.error && (response.error.includes('频繁') || response.error.includes('rate limit'))) {
           console.log('[UIController] 检测到API频率限制，停止重试');
           return response; // 返回原始response，让上层处理
         }
-        
+
         // 🔧 智能错误处理：对于API频率限制立即停止重试
         if (error.message && (error.message.includes('频繁') || error.message.includes('rate limit'))) {
           console.log('[UIController] 检测到API频率限制，停止重试');
           return { success: false, error: error.message }; // 返回标准错误格式
         }
-        
+
         // 最后一次尝试失败时的处理
         if (attempt === maxRetries) {
           console.error('[UIController] 所有重试尝试失败，启用降级模式');
           return this.handleFinalFailure(message, error);
         }
-        
+
         // 智能退避策略
         const backoffDelay = retryDelay * Math.pow(2, attempt - 1);
         console.log(`[UIController] ${backoffDelay}ms后进行第${attempt + 1}次重试...`);
@@ -3232,17 +3640,17 @@ window.FlomoUI.UIController = class UIController {
         console.error('[UIController] chrome对象未定义');
         return false;
       }
-      
+
       if (!chrome.runtime) {
         console.error('[UIController] chrome.runtime不可用');
         return false;
       }
-      
+
       if (!chrome.runtime.sendMessage) {
         console.error('[UIController] chrome.runtime.sendMessage不可用');
         return false;
       }
-      
+
       return true;
     } catch (error) {
       console.error('[UIController] Chrome环境验证异常:', error);
@@ -3255,22 +3663,22 @@ window.FlomoUI.UIController = class UIController {
    */
   static async smartWakeUpServiceWorker() {
     try {
-      const wakeUpMessage = { 
-        type: 'WAKE_UP', 
-        data: { 
+      const wakeUpMessage = {
+        type: 'WAKE_UP',
+        data: {
           timestamp: Date.now(),
           attempt: 1,
           source: 'UIController'
         }
       };
-      
+
       const response = await Promise.race([
         chrome.runtime.sendMessage(wakeUpMessage),
-        new Promise((_, reject) => 
+        new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Service Worker唤醒超时')), 5000)
         )
       ]);
-      
+
       console.log('[UIController] Service Worker唤醒成功:', response);
       return response;
     } catch (error) {
@@ -3287,7 +3695,7 @@ window.FlomoUI.UIController = class UIController {
     if (response === null || response === undefined) {
       return false;
     }
-    
+
     // 后端统一返回格式 { success: true/false, data: ..., error: ... }
     if (typeof response === 'object') {
       // 只要后端返回了标准格式的响应，就认为是有效的
@@ -3295,15 +3703,15 @@ window.FlomoUI.UIController = class UIController {
       if (response.hasOwnProperty('success')) {
         return true; // 信任后端的标准响应格式
       }
-      
+
       // 兼容旧格式 - 支持AI审计的有效数据结构
-      if (response.overallScore !== undefined || 
-          response.recommendations !== undefined || 
+      if (response.overallScore !== undefined ||
+          response.recommendations !== undefined ||
           response.source !== undefined) {
         return true;
       }
     }
-    
+
     return true;
   }
 
@@ -3319,7 +3727,7 @@ window.FlomoUI.UIController = class UIController {
    */
   static fallbackToMockResponse(messageType) {
     console.log('[UIController] 启用模拟响应模式:', messageType);
-    
+
     switch (messageType) {
       case 'GET_TAG_RECOMMENDATIONS':
         return {
@@ -3334,14 +3742,14 @@ window.FlomoUI.UIController = class UIController {
             ]
           }
         };
-      
+
       case 'GET_USER_TAGS':
         return ['工作', '学习', '思考', '设计', '产品'];
-      
+
       case 'PING':
       case 'WAKE_UP':
         return 'pong (模拟响应)';
-      
+
       default:
         return {
           success: false,
@@ -3356,7 +3764,7 @@ window.FlomoUI.UIController = class UIController {
    */
   static handleFinalFailure(message, lastError) {
     console.error('[UIController] 通信彻底失败，启用用户友好的错误处理');
-    
+
     // 记录详细错误信息供调试
     const errorInfo = {
       messageType: message.type,
@@ -3364,15 +3772,15 @@ window.FlomoUI.UIController = class UIController {
       timestamp: new Date().toISOString(),
       userAgent: navigator.userAgent
     };
-    
+
     console.error('[UIController] 错误详情:', errorInfo);
-    
+
     // 根据消息类型决定降级策略
     if (message.type === 'GET_TAG_RECOMMENDATIONS') {
       // 对于推荐功能，使用基于页面标签的本地推荐
       return this.generateLocalRecommendations();
     }
-    
+
     // 其他情况返回错误，但用户友好
     throw new Error('AI服务暂时不可用，已为您启用基础功能模式');
   }
@@ -3384,23 +3792,35 @@ window.FlomoUI.UIController = class UIController {
     try {
       // 获取页面现有标签
       const existingTags = window.DOMManager?.extractAllUserTags() || [];
-      
+
       // 简单的本地推荐逻辑：返回最常用的标签
-      const topTags = existingTags
-        .slice(0, 6)
-        .map((tag, index) => ({
+      const topTagsRaw = existingTags.slice(0, 12);
+      const range = this.getFocusRange() || 70;
+      const dynamicCounts = { inLibrary: 2, outLibrary: 1, total: 3 };
+      try {
+        if (window.OpenAIService?.calculateDynamicTagCounts) {
+          const calc = window.OpenAIService.calculateDynamicTagCounts(range, '');
+          dynamicCounts.inLibrary = calc.inLibrary;
+          dynamicCounts.outLibrary = calc.outLibrary;
+          dynamicCounts.total = calc.total;
+        }
+      } catch(e) {}
+
+      const topTags = topTagsRaw
+        .slice(0, dynamicCounts.total)
+        .map((tag, idx) => ({
           tag,
-          confidence: 0.8 - (index * 0.1),
+          confidence: 0.8 - (idx * 0.1),
           reason: '基于您的历史标签'
         }));
-      
+
       console.log('[UIController] 使用本地推荐模式，推荐标签:', topTags.length);
-      
+
       return {
         success: true,
         data: {
-          inLibrary: topTags.slice(0, 3),
-          outOfLibrary: topTags.slice(3, 6),
+          inLibrary: topTags.slice(0, dynamicCounts.inLibrary),
+          outOfLibrary: topTags.slice(dynamicCounts.inLibrary, dynamicCounts.inLibrary + dynamicCounts.outLibrary),
           fallback: true,
           message: '当前使用本地推荐模式'
         }
