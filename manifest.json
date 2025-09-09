@@ -36,8 +36,14 @@
         "content/dom/observers/ChangeObserver.js",
         "content/dom/stats/StatsCollector.js",
         "content/domManager.js",
+        "content/data/TagLibrarySchema.js",
         "content/ui/Styles.js",
         "content/utils/Toast.js",
+        "content/ui/components/MinimalTagLibraryManager.js",
+        "content/ui/components/TagLibraryManager.js",
+        "content/ui/components/ModernTagLibrary.js",
+        "content/ui/components/TagEditModal.js",
+        "content/ui/components/ImportExportModal.js",
         "content/ui/PanelView.js",
         "content/ui/ToolbarButton.js",
         "content/ui/ProgressIndicator.js",
@@ -48,7 +54,7 @@
         "content/uiInjector.js",
         "content/main.js"
       ],
-      "css": ["content/styles.css"],
+      "css": ["content/styles.css", "content/ui/styles/minimal-tag-library.css", "content/ui/styles/TagLibraryStyles.css", "content/ui/styles/ModernTagLibrary.css", "content/ui/styles/apple-design.css"],
       "run_at": "document_end"
     }
   ],
