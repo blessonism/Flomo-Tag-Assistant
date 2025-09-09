@@ -1,0 +1,686 @@
+/**
+ * 现代化标签库样式 - 苹果设计语言
+ * 简约、大气、专注内容
+ */
+
+/* === 根变量定义 === */
+:root {
+  /* 项目主题色彩 - 匹配flomo绿色 */
+  --modern-primary: #30CF79;
+  --modern-success: #30CF79;
+  --modern-warning: #FF9500;
+  --modern-danger: #FF3B30;
+  
+  /* 中性色系 */
+  --modern-gray-50: #F9FAFB;
+  --modern-gray-100: #F3F4F6;
+  --modern-gray-200: #E5E7EB;
+  --modern-gray-300: #D1D5DB;
+  --modern-gray-400: #9CA3AF;
+  --modern-gray-500: #6B7280;
+  --modern-gray-600: #4B5563;
+  --modern-gray-700: #374151;
+  --modern-gray-800: #1F2937;
+  --modern-gray-900: #111827;
+  
+  /* 间距系统 */
+  --modern-space-1: 4px;
+  --modern-space-2: 8px;
+  --modern-space-3: 12px;
+  --modern-space-4: 16px;
+  --modern-space-5: 20px;
+  --modern-space-6: 24px;
+  --modern-space-8: 32px;
+  --modern-space-10: 40px;
+  --modern-space-12: 48px;
+  
+  /* 圆角系统 */
+  --modern-radius-sm: 6px;
+  --modern-radius-md: 8px;
+  --modern-radius-lg: 12px;
+  --modern-radius-xl: 16px;
+  
+  /* 阴影系统 */
+  --modern-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --modern-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --modern-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --modern-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  
+  /* 字体系统 */
+  --modern-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  --modern-font-mono: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace;
+  
+  /* 过渡动画 */
+  --modern-transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --modern-transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* === 主容器 === */
+.modern-tag-library-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--modern-space-4);
+  padding-top: 0;
+  font-family: var(--modern-font-family);
+  background: var(--modern-gray-50);
+  min-height: 100vh;
+}
+
+.modern-tag-library {
+  background: white;
+  border-radius: var(--modern-radius-xl);
+  box-shadow: var(--modern-shadow-lg);
+  overflow: hidden;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* === 头部区域 === */
+.modern-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--modern-space-5) var(--modern-space-6) var(--modern-space-4);
+  border-bottom: 1px solid var(--modern-gray-200);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(249, 250, 251, 0.95));
+}
+
+.modern-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--modern-gray-900);
+  margin: 0;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.modern-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--modern-space-3);
+}
+
+.modern-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--modern-space-1);
+  padding: var(--modern-space-2) var(--modern-space-3);
+  background: var(--modern-primary);
+  color: white;
+  border: none;
+  border-radius: var(--modern-radius-md);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  box-shadow: 0 2px 4px rgba(48, 207, 121, 0.2);
+}
+
+.modern-sync-btn:hover:not(:disabled) {
+  background: #30A46C;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(48, 207, 121, 0.3);
+}
+
+.modern-sync-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.modern-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--modern-space-1);
+  padding: var(--modern-space-2) var(--modern-space-3);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: var(--modern-radius-md);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+.modern-ai-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
+}
+
+.modern-ai-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* AI进度条样式 */
+.ai-progress-container {
+  padding: var(--modern-space-3) var(--modern-space-6);
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border-bottom: 1px solid var(--modern-gray-200);
+}
+
+.ai-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--modern-gray-200);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: var(--modern-space-2);
+}
+
+.ai-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.ai-progress-text {
+  font-size: 12px;
+  color: var(--modern-gray-600);
+  text-align: center;
+  font-weight: 500;
+}
+
+/* 对话框样式 */
+.modern-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+}
+
+.modern-dialog {
+  background: white;
+  border-radius: var(--modern-radius-lg);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  max-width: 400px;
+  width: 90%;
+  max-height: 80vh;
+  overflow: hidden;
+}
+
+.modern-dialog-header {
+  padding: var(--modern-space-4) var(--modern-space-5);
+  border-bottom: 1px solid var(--modern-gray-200);
+}
+
+.modern-dialog-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--modern-gray-900);
+}
+
+.modern-dialog-body {
+  padding: var(--modern-space-4) var(--modern-space-5);
+}
+
+.modern-dialog-body p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--modern-gray-700);
+}
+
+.modern-dialog-footer {
+  padding: var(--modern-space-4) var(--modern-space-5);
+  border-top: 1px solid var(--modern-gray-200);
+  display: flex;
+  gap: var(--modern-space-3);
+  justify-content: flex-end;
+}
+
+.modern-dialog-btn {
+  padding: var(--modern-space-2) var(--modern-space-4);
+  border-radius: var(--modern-radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  border: 1px solid var(--modern-gray-300);
+}
+
+.modern-dialog-cancel {
+  background: white;
+  color: var(--modern-gray-700);
+}
+
+.modern-dialog-cancel:hover {
+  background: var(--modern-gray-50);
+}
+
+.modern-dialog-confirm {
+  background: var(--modern-primary);
+  color: white;
+  border-color: var(--modern-primary);
+}
+
+.modern-dialog-confirm:hover {
+  background: #30A46C;
+}
+
+/* 回退通知样式 - 仅在FlomoUI.Toast不可用时使用 */
+.modern-notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: white;
+  border-radius: var(--modern-radius-lg);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  padding: var(--modern-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--modern-space-3);
+  z-index: 999998;
+  max-width: 400px;
+  border-left: 4px solid var(--modern-primary);
+}
+
+.modern-notification-success {
+  border-left-color: #10B981;
+}
+
+.modern-notification-error {
+  border-left-color: #EF4444;
+}
+
+.modern-notification-info {
+  border-left-color: var(--modern-primary);
+}
+
+.modern-notification-content {
+  flex: 1;
+  font-size: 14px;
+  color: var(--modern-gray-700);
+}
+
+.modern-notification-close {
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: var(--modern-gray-400);
+  cursor: pointer;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modern-notification-close:hover {
+  color: var(--modern-gray-600);
+}
+
+.modern-stat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--modern-space-2) var(--modern-space-3);
+  background: var(--modern-gray-100);
+  color: var(--modern-gray-700);
+  border-radius: var(--modern-radius-lg);
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--modern-gray-200);
+}
+
+/* 加载动画 - 保留用于空状态按钮 */
+.modern-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top: 2px solid white;
+  border-radius: 50%;
+  animation: modern-spin 1s linear infinite;
+}
+
+@keyframes modern-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* === 搜索区域 === */
+.modern-search-container {
+  padding: var(--modern-space-4) var(--modern-space-4);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(249, 250, 251, 0.95));
+}
+
+.modern-search-wrapper {
+  position: relative;
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.modern-search-icon {
+  position: absolute;
+  left: var(--modern-space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: var(--modern-gray-400);
+  pointer-events: none;
+}
+
+.modern-search-input {
+  width: 100%;
+  padding: var(--modern-space-4) var(--modern-space-4) var(--modern-space-4) var(--modern-space-10);
+  border: 2px solid var(--modern-gray-200);
+  border-radius: var(--modern-radius-lg);
+  font-size: 16px;
+  font-family: var(--modern-font-family);
+  background: white;
+  transition: var(--modern-transition);
+  box-sizing: border-box;
+}
+
+.modern-search-input:focus {
+  outline: none;
+  border-color: var(--modern-primary);
+  box-shadow: 0 0 0 3px rgba(48, 207, 121, 0.1);
+}
+
+.modern-search-input::placeholder {
+  color: var(--modern-gray-400);
+}
+
+/* === 统计信息 === */
+.modern-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--modern-space-2);
+  padding: var(--modern-space-2) var(--modern-space-4);
+  background: var(--modern-gray-50);
+  border-bottom: 1px solid var(--modern-gray-200);
+  font-size: 11px;
+  color: var(--modern-gray-600);
+}
+
+.modern-stat-item {
+  font-weight: 500;
+}
+
+.modern-stat-separator {
+  color: var(--modern-gray-300);
+}
+
+/* === 标签网格 === */
+.modern-tag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--modern-space-3);
+  padding: var(--modern-space-4);
+}
+
+/* === 标签卡片 === */
+.modern-tag-card {
+  background: white;
+  border: 2px solid var(--modern-gray-200);
+  border-radius: var(--modern-radius-lg);
+  padding: 0 var(--modern-space-4) var(--modern-space-4);
+  transition: var(--modern-transition);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.modern-tag-card:hover {
+  border-color: var(--modern-gray-300);
+  transform: translateY(-2px);
+  box-shadow: var(--modern-shadow-lg);
+}
+
+.modern-tag-card.editing {
+  border-color: var(--modern-primary);
+  box-shadow: 0 0 0 3px rgba(48, 207, 121, 0.1);
+  transform: translateY(-2px);
+}
+
+/* 卡片头部 */
+.modern-tag-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--modern-space-4) 0 var(--modern-space-3);
+}
+
+.modern-tag-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--modern-primary);
+  font-family: var(--modern-font-mono);
+  letter-spacing: -0.01em;
+}
+
+.modern-edit-btn,
+.modern-save-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--modern-radius-md);
+  background: var(--modern-gray-100);
+  color: var(--modern-gray-600);
+  cursor: pointer;
+  transition: var(--modern-transition-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.modern-edit-btn:hover {
+  background: var(--modern-gray-200);
+  color: var(--modern-gray-700);
+}
+
+.modern-save-btn {
+  background: var(--modern-success);
+  color: white;
+}
+
+.modern-save-btn:hover {
+  background: #30A46C;
+}
+
+/* 卡片内容 */
+.modern-tag-content {
+  margin-bottom: var(--modern-space-3);
+  min-height: 40px;
+}
+
+.modern-tag-description {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--modern-gray-700);
+  padding: var(--modern-space-3);
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: var(--modern-radius-md);
+  background: var(--modern-gray-50);
+  border: 1px solid transparent;
+  transition: var(--modern-transition);
+}
+
+.modern-tag-description.empty {
+  color: var(--modern-gray-400);
+  font-style: italic;
+  border-color: var(--modern-gray-200);
+  border-style: dashed;
+}
+
+.modern-tag-description:hover {
+  background: var(--modern-gray-100);
+}
+
+.modern-edit-textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: var(--modern-space-3);
+  border: 2px solid var(--modern-primary);
+  border-radius: var(--modern-radius-md);
+  font-size: 14px;
+  font-family: var(--modern-font-family);
+  line-height: 1.5;
+  resize: vertical;
+  transition: var(--modern-transition);
+  box-sizing: border-box;
+}
+
+.modern-edit-textarea:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(48, 207, 121, 0.1);
+}
+
+.modern-edit-textarea::placeholder {
+  color: var(--modern-gray-400);
+}
+
+/* 卡片底部 */
+.modern-tag-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--modern-gray-500);
+  padding-top: var(--modern-space-2);
+  border-top: 1px solid var(--modern-gray-200);
+}
+
+.modern-usage-count {
+  font-weight: 500;
+}
+
+.modern-update-time {
+  font-style: italic;
+}
+
+/* === 空状态 === */
+.modern-empty-state {
+  text-align: center;
+  padding: var(--modern-space-12) var(--modern-space-8);
+  color: var(--modern-gray-500);
+}
+
+.modern-empty-icon {
+  font-size: 48px;
+  margin-bottom: var(--modern-space-4);
+  opacity: 0.6;
+}
+
+.modern-empty-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--modern-gray-700);
+  margin-bottom: var(--modern-space-2);
+}
+
+.modern-empty-description {
+  font-size: 15px;
+  margin-bottom: var(--modern-space-6);
+  max-width: 400px;
+  margin-left: auto;
+  margin-right: auto;
+  line-height: 1.5;
+}
+
+.modern-empty-actions {
+  display: flex;
+  gap: var(--modern-space-3);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.modern-empty-action {
+  padding: var(--modern-space-3) var(--modern-space-6);
+  background: var(--modern-primary);
+  color: white;
+  border: none;
+  border-radius: var(--modern-radius-lg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--modern-transition);
+  box-shadow: var(--modern-shadow-md);
+}
+
+.modern-empty-action:hover {
+  background: #28a745;
+  transform: translateY(-1px);
+  box-shadow: var(--modern-shadow-lg);
+}
+
+/* === 响应式设计 === */
+@media (max-width: 768px) {
+  .modern-tag-library-container {
+    padding: var(--modern-space-4);
+  }
+  
+  .modern-header {
+    flex-direction: column;
+    gap: var(--modern-space-4);
+    text-align: center;
+  }
+  
+  .modern-title {
+    font-size: 20px;
+  }
+  
+  .modern-tag-grid {
+    grid-template-columns: 1fr;
+    gap: var(--modern-space-4);
+    padding: var(--modern-space-4);
+  }
+  
+  .modern-stats {
+    flex-direction: column;
+    gap: var(--modern-space-2);
+  }
+  
+  .modern-stat-separator {
+    display: none;
+  }
+}
+
+/* === 暗色模式支持 === */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --modern-gray-50: #1F2937;
+    --modern-gray-100: #374151;
+    --modern-gray-200: #4B5563;
+    --modern-gray-300: #6B7280;
+    --modern-gray-400: #9CA3AF;
+    --modern-gray-500: #D1D5DB;
+    --modern-gray-600: #E5E7EB;
+    --modern-gray-700: #F3F4F6;
+    --modern-gray-800: #F9FAFB;
+    --modern-gray-900: #FFFFFF;
+  }
+  
+  .modern-tag-library-container {
+    background: var(--modern-gray-900);
+  }
+  
+  .modern-tag-library {
+    background: var(--modern-gray-800);
+  }
+  
+  .modern-tag-card {
+    background: var(--modern-gray-700);
+  }
+  
+  .modern-search-input {
+    background: var(--modern-gray-700);
+    color: var(--modern-gray-100);
+  }
+}

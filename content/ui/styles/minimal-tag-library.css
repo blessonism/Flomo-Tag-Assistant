@@ -1,0 +1,577 @@
+/**
+ * 极简标签库样式 - 苹果设计风格
+ * 专注于核心功能：快速拉取 + AI理解
+ */
+
+:root {
+  /* 苹果设计色彩 - 精简到必需 */
+  --minimal-primary: #007AFF;
+  --minimal-text: #1C1C1E;
+  --minimal-text-secondary: #8E8E93;
+  --minimal-background: #F2F2F7;
+  --minimal-card-bg: #FFFFFF;
+  --minimal-border: #E5E5EA;
+  
+  /* 间距系统 - 精简 */
+  --minimal-space-sm: 8px;
+  --minimal-space-md: 16px;
+  --minimal-space-lg: 24px;
+  
+  /* 圆角 - 统一 */
+  --minimal-radius: 12px;
+  
+  /* 字体 - 苹果系统 */
+  --minimal-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --minimal-font-size-base: 15px;
+  --minimal-font-size-lg: 17px;
+}
+
+/* 全局样式 */
+.minimal-tag-library {
+  font-family: var(--minimal-font-family);
+  background: var(--minimal-background);
+  color: var(--minimal-text);
+  line-height: 1.5;
+  padding: var(--minimal-space-lg);
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+/* 头部样式 */
+.minimal-header {
+  margin-bottom: var(--minimal-space-lg);
+}
+
+.minimal-header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--minimal-space-lg) 0;
+}
+
+.minimal-title h1 {
+  font-size: var(--minimal-font-size-xl);
+  font-weight: 600;
+  margin: 0;
+  color: var(--minimal-text);
+}
+
+.minimal-subtitle {
+  margin-top: 4px;
+}
+
+.minimal-badge {
+  background: var(--minimal-border);
+  color: var(--minimal-text-secondary);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: var(--minimal-font-size-sm);
+  font-weight: 500;
+}
+
+/* 按钮样式 - 极简 */
+.minimal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--minimal-radius);
+  font-family: var(--minimal-font-family);
+  font-size: var(--minimal-font-size-base);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  outline: none;
+}
+
+.minimal-btn-primary {
+  background: var(--minimal-primary);
+  color: white;
+}
+
+.minimal-btn-primary:hover {
+  background: #0051D5;
+}
+
+.minimal-btn-text {
+  background: transparent;
+  color: var(--minimal-primary);
+  padding: 6px 12px;
+}
+
+.minimal-btn-text:hover {
+  background: rgba(0, 122, 255, 0.08);
+}
+
+.minimal-btn-icon {
+  font-size: 14px;
+}
+
+/* 工具栏样式 */
+.minimal-toolbar {
+  margin-bottom: var(--minimal-space-lg);
+}
+
+.minimal-search {
+  max-width: 400px;
+}
+
+.minimal-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--minimal-border);
+  border-radius: var(--minimal-radius);
+  font-family: var(--minimal-font-family);
+  font-size: var(--minimal-font-size-base);
+  background: var(--minimal-card-bg);
+  color: var(--minimal-text);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.minimal-input:focus {
+  border-color: var(--minimal-primary);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+.minimal-input::placeholder {
+  color: var(--minimal-text-secondary);
+}
+
+/* 内容区域 */
+.minimal-content {
+  min-height: 400px;
+}
+
+/* 网格布局 */
+.minimal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--minimal-space-md);
+}
+
+/* 卡片样式 */
+.minimal-card {
+  background: var(--minimal-card-bg);
+  border-radius: var(--minimal-radius);
+  padding: var(--minimal-space-md);
+  box-shadow: 0 2px 8px var(--minimal-shadow);
+  transition: all 0.2s ease;
+  border: 1px solid var(--minimal-border);
+}
+
+.minimal-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px var(--minimal-shadow);
+}
+
+.minimal-card-header {
+  margin-bottom: var(--minimal-space-sm);
+}
+
+.minimal-tag-name {
+  font-size: var(--minimal-font-size-lg);
+  font-weight: 600;
+  color: var(--minimal-primary);
+  margin-bottom: 4px;
+}
+
+.minimal-tag-meta {
+  font-size: var(--minimal-font-size-sm);
+  color: var(--minimal-text-secondary);
+}
+
+.minimal-usage {
+  background: var(--minimal-background);
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.minimal-card-content {
+  margin-bottom: var(--minimal-space-md);
+  min-height: 60px;
+}
+
+.minimal-description {
+  font-size: var(--minimal-font-size-base);
+  color: var(--minimal-text);
+  line-height: 1.5;
+}
+
+.minimal-empty-desc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  color: var(--minimal-text-secondary);
+  font-size: var(--minimal-font-size-sm);
+  text-align: center;
+}
+
+.minimal-hint {
+  font-style: italic;
+}
+
+.minimal-card-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 空状态样式 */
+.minimal-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--minimal-space-xl) var(--minimal-space-lg);
+  text-align: center;
+  color: var(--minimal-text-secondary);
+}
+
+.minimal-empty-icon {
+  font-size: 48px;
+  margin-bottom: var(--minimal-space-md);
+  opacity: 0.5;
+}
+
+.minimal-empty-title {
+  font-size: var(--minimal-font-size-lg);
+  font-weight: 600;
+  color: var(--minimal-text);
+  margin-bottom: var(--minimal-space-sm);
+}
+
+.minimal-empty-description {
+  font-size: var(--minimal-font-size-base);
+  line-height: 1.6;
+  max-width: 400px;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .minimal-tag-library {
+    padding: var(--minimal-space-md);
+  }
+  
+  .minimal-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--minimal-space-md);
+  }
+  
+  .minimal-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .minimal-search {
+    max-width: none;
+  }
+}
+
+/* 深色模式支持 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --minimal-text: #F2F2F7;
+    --minimal-text-secondary: #8E8E93;
+    --minimal-background: #1C1C1E;
+    --minimal-card-bg: #2C2C2E;
+    --minimal-border: #38383A;
+    --minimal-shadow: rgba(0, 0, 0, 0.3);
+  }
+  
+  .minimal-btn-primary:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* 动画效果 */
+@keyframes minimalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.minimal-card {
+  animation: minimalFadeIn 0.3s ease forwards;
+}
+
+.minimal-card:nth-child(1) { animation-delay: 0.05s; }
+.minimal-card:nth-child(2) { animation-delay: 0.1s; }
+.minimal-card:nth-child(3) { animation-delay: 0.15s; }
+.minimal-card:nth-child(4) { animation-delay: 0.2s; }
+.minimal-card:nth-child(5) { animation-delay: 0.25s; }
+.minimal-card:nth-child(6) { animation-delay: 0.3s; }
+
+/* 无障碍支持 */
+.minimal-btn:focus,
+.minimal-input:focus {
+  outline: 2px solid var(--minimal-primary);
+  outline-offset: 2px;
+}
+
+/* 减少动画模式 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 模态框样式 - 极简 */
+.minimal-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+.minimal-modal {
+  background: var(--minimal-card-bg);
+  border-radius: var(--minimal-radius);
+  width: 90%;
+  max-width: 500px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.minimal-modal-header {
+  padding: var(--minimal-space-lg);
+  border-bottom: 1px solid var(--minimal-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.minimal-modal-header h3 {
+  margin: 0;
+  font-size: var(--minimal-font-size-lg);
+  font-weight: 600;
+  color: var(--minimal-text);
+}
+
+.minimal-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: var(--minimal-text-secondary);
+  cursor: pointer;
+  padding: 4px;
+}
+
+.minimal-modal-body {
+  padding: var(--minimal-space-lg);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.minimal-modal-footer {
+  padding: var(--minimal-space-md) var(--minimal-space-lg);
+  border-top: 1px solid var(--minimal-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--minimal-space-md);
+}
+
+.minimal-tag-info {
+  margin-bottom: var(--minimal-space-lg);
+}
+
+.minimal-tag-hint {
+  font-size: var(--minimal-font-size-sm);
+  color: var(--minimal-text-secondary);
+  margin-top: 4px;
+}
+
+.minimal-form-group {
+  margin-bottom: var(--minimal-space-lg);
+}
+
+.minimal-form-group label {
+  display: block;
+  font-size: var(--minimal-font-size-base);
+  font-weight: 500;
+  color: var(--minimal-text);
+  margin-bottom: var(--minimal-space-sm);
+}
+
+.minimal-textarea {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--minimal-border);
+  border-radius: var(--minimal-radius);
+  font-family: var(--minimal-font-family);
+  font-size: var(--minimal-font-size-base);
+  background: var(--minimal-card-bg);
+  color: var(--minimal-text);
+  outline: none;
+  transition: border-color 0.2s ease;
+  resize: vertical;
+  min-height: 100px;
+  line-height: 1.5;
+}
+
+.minimal-textarea:focus {
+  border-color: var(--minimal-primary);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+.minimal-textarea::placeholder {
+  color: var(--minimal-text-secondary);
+}
+
+
+.minimal-suggestions {
+  margin-top: var(--minimal-space-lg);
+}
+
+.minimal-suggestions-title {
+  font-size: var(--minimal-font-size-sm);
+  font-weight: 500;
+  color: var(--minimal-text);
+  margin-bottom: var(--minimal-space-sm);
+}
+
+.minimal-suggestion-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--minimal-space-sm);
+}
+
+.minimal-suggestion {
+  background: var(--minimal-background);
+  color: var(--minimal-primary);
+  padding: 6px 12px;
+  border-radius: var(--minimal-radius-sm);
+  font-size: var(--minimal-font-size-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.minimal-suggestion:hover {
+  background: var(--minimal-primary);
+  color: white;
+  transform: translateY(-1px);
+}
+
+/* Toast 通知样式 */
+.minimal-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: var(--minimal-card-bg);
+  color: var(--minimal-text);
+  padding: 16px 20px;
+  border-radius: var(--minimal-radius);
+  box-shadow: 0 4px 20px var(--minimal-shadow);
+  z-index: 20000;
+  transform: translateX(400px);
+  transition: transform 0.3s ease;
+  max-width: 300px;
+  border: 1px solid var(--minimal-border);
+}
+
+.minimal-toast-show {
+  transform: translateX(0);
+}
+
+.minimal-toast-success {
+  border-left: 4px solid var(--minimal-success);
+}
+
+.minimal-toast-error {
+  border-left: 4px solid #ff3b30;
+}
+
+.minimal-toast-info {
+  border-left: 4px solid var(--minimal-primary);
+}
+
+.minimal-toast-warning {
+  border-left: 4px solid #ff9500;
+}
+
+/* 按钮状态 */
+.minimal-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.minimal-btn:disabled:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* 次要按钮 */
+.minimal-btn-secondary {
+  background: transparent;
+  color: var(--minimal-text);
+  border: 1px solid var(--minimal-border);
+}
+
+.minimal-btn-secondary:hover {
+  background: var(--minimal-background);
+  border-color: var(--minimal-text-secondary);
+}
+
+/* 深色模式适配 */
+@media (prefers-color-scheme: dark) {
+  .minimal-modal-overlay {
+    background: rgba(0, 0, 0, 0.7);
+  }
+  
+  .minimal-toast {
+    background: var(--minimal-card-bg);
+    border-color: var(--minimal-border);
+  }
+  
+  .minimal-suggestion:hover {
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+  }
+}
+
+/* 加载状态 */
+.minimal-btn.loading {
+  position: relative;
+  color: transparent;
+}
+
+.minimal-btn.loading::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 50%;
+  left: 50%;
+  margin-left: -8px;
+  margin-top: -8px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  border-top-color: transparent;
+  animation: minimalSpin 0.8s linear infinite;
+}
+
+@keyframes minimalSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

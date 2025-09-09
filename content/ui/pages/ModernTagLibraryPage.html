@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>现代化标签库 - Flomo智能标签管理</title>
+    
+    <!-- 现代化标签库样式 -->
+    <link rel="stylesheet" href="../styles/ModernTagLibrary.css">
+    
+    <!-- 系统字体优化 -->
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: #F9FAFB;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        /* 页面加载动画 */
+        .page-loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #E5E7EB;
+            border-top: 3px solid #007AFF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .page-loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        
+        /* Toast 通知样式 */
+        .modern-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            z-index: 10000;
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .modern-toast.show {
+            transform: translateX(0);
+        }
+        
+        .modern-toast.success {
+            background: #34C759;
+        }
+        
+        .modern-toast.error {
+            background: #FF3B30;
+        }
+        
+        .modern-toast.warning {
+            background: #FF9500;
+        }
+        
+        .modern-toast.info {
+            background: #007AFF;
+        }
+        
+        /* 键盘快捷键提示 */
+        .keyboard-hints {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        .keyboard-hints.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .keyboard-hint {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 4px 0;
+        }
+        
+        .keyboard-key {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 页面加载动画 -->
+    <div class="page-loading" id="pageLoading">
+        <div class="loading-spinner"></div>
+    </div>
+    
+    <!-- 主要内容容器 -->
+    <div class="modern-tag-library-container" id="modernTagLibraryContainer">
+        <!-- 内容将由 JavaScript 动态生成 -->
+    </div>
+    
+    <!-- 键盘快捷键提示 -->
+    <div class="keyboard-hints" id="keyboardHints">
+        <div class="keyboard-hint">
+            <span class="keyboard-key">ESC</span>
+            <span>取消编辑</span>
+        </div>
+        <div class="keyboard-hint">
+            <span class="keyboard-key">⌘</span>
+            <span class="keyboard-key">Enter</span>
+            <span>保存编辑</span>
+        </div>
+        <div class="keyboard-hint">
+            <span class="keyboard-key">/</span>
+            <span>聚焦搜索</span>
+        </div>
+    </div>
+    
+    <!-- 依赖脚本 -->
+    <script>
+        // 模拟现有系统的依赖
+        window.FlomoUI = window.FlomoUI || {};
+        window.DOMManager = window.DOMManager || {};
+        
+        // 简单的 Toast 实现
+        window.FlomoUI.Toast = {
+            show: function(message, type = 'info', duration = 3000) {
+                const toast = document.createElement('div');
+                toast.className = `modern-toast ${type}`;
+                toast.textContent = message;
+                document.body.appendChild(toast);
+                
+                // 显示动画
+                setTimeout(() => toast.classList.add('show'), 100);
+                
+                // 自动隐藏
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => document.body.removeChild(toast), 300);
+                }, duration);
+            }
+        };
+        
+        // 模拟标签提取功能
+        window.DOMManager.extractAllUserTags = function() {
+            // 这里应该是真实的标签提取逻辑
+            // 现在返回一些示例数据用于演示
+            return [
+                '学习', '工作', '生活', '思考', '读书', '技术', 
+                '产品', '设计', '管理', '创业', '投资', '健康',
+                '旅行', '美食', '电影', '音乐', '摄影', '写作'
+            ];
+        };
+        
+        // 键盘快捷键处理
+        document.addEventListener('keydown', function(e) {
+            // 显示/隐藏快捷键提示
+            if (e.key === '?' && e.shiftKey) {
+                e.preventDefault();
+                const hints = document.getElementById('keyboardHints');
+                hints.classList.toggle('show');
+            }
+            
+            // 聚焦搜索框
+            if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
+                const searchInput = document.querySelector('.modern-search-input');
+                if (searchInput && document.activeElement !== searchInput) {
+                    e.preventDefault();
+                    searchInput.focus();
+                }
+            }
+        });
+        
+        // 页面加载完成处理
+        function hidePageLoading() {
+            const loading = document.getElementById('pageLoading');
+            loading.classList.add('hidden');
+            setTimeout(() => {
+                loading.style.display = 'none';
+            }, 300);
+        }
+        
+        // 显示欢迎提示
+        function showWelcomeMessage() {
+            setTimeout(() => {
+                window.FlomoUI.Toast.show('欢迎使用现代化标签库！按 Shift+? 查看快捷键', 'info', 4000);
+            }, 1000);
+        }
+    </script>
+    
+    <!-- 现代化标签库组件 -->
+    <script src="../components/ModernTagLibrary.js"></script>
+    
+    <!-- 初始化脚本 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                console.log('开始初始化现代化标签库...');
+                
+                // 初始化标签库
+                await window.modernTagLibrary.initialize();
+                
+                // 隐藏加载动画
+                hidePageLoading();
+                
+                // 显示欢迎消息
+                showWelcomeMessage();
+                
+                console.log('现代化标签库初始化完成');
+                
+            } catch (error) {
+                console.error('初始化失败:', error);
+                hidePageLoading();
+                window.FlomoUI.Toast.show('初始化失败，请刷新页面重试', 'error');
+            }
+        });
+        
+        // 页面可见性变化处理
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) {
+                // 页面重新可见时，可以考虑刷新数据
+                console.log('页面重新可见');
+            }
+        });
+        
+        // 窗口大小变化处理
+        window.addEventListener('resize', function() {
+            // 响应式布局调整
+            console.log('窗口大小变化');
+        });
+        
+        // 错误处理
+        window.addEventListener('error', function(e) {
+            console.error('页面错误:', e.error);
+            window.FlomoUI.Toast.show('发生了一个错误，请检查控制台', 'error');
+        });
+        
+        // 未处理的 Promise 拒绝
+        window.addEventListener('unhandledrejection', function(e) {
+            console.error('未处理的 Promise 拒绝:', e.reason);
+            window.FlomoUI.Toast.show('操作失败，请重试', 'error');
+        });
+    </script>
+</body>
+</html>

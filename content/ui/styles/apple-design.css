@@ -1,0 +1,777 @@
+/**
+ * Flomo Apple Style Design System
+ * 苹果风格设计系统 - 简约、优雅、内容优先
+ */
+
+:root {
+  /* === 苹果设计系统色彩 === */
+  --apple-primary: #30CF79;  /* 改为指定的绿色主题 */
+  --apple-secondary: #5AC8FA;
+  --apple-success: #34C759;
+  --apple-warning: #FF9500;
+  --apple-danger: #FF3B30;
+  
+  /* 中性色系 */
+  --apple-gray-1: #F2F2F7;    /* 背景 */
+  --apple-gray-2: #E5E5EA;    /* 分隔线 */
+  --apple-gray-3: #D1D1D6;    /* 边框 */
+  --apple-gray-4: #C7C7CC;    /* 次要文字 */
+  --apple-gray-5: #8E8E93;    /* 占位符 */
+  --apple-gray-6: #636366;    /* 正文 */
+  --apple-gray-7: #48484A;    /* 标题 */
+  --apple-gray-8: #3A3A3C;    /* 深色背景 */
+  --apple-gray-9: #1C1C1E;    /* 最深背景 */
+  
+  /* 阴影系统 */
+  --apple-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+  --apple-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --apple-shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --apple-shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.16);
+  
+  /* 圆角系统 */
+  --apple-radius-sm: 8px;
+  --apple-radius-md: 12px;
+  --apple-radius-lg: 16px;
+  --apple-radius-xl: 20px;
+  --apple-radius-2xl: 24px;
+  
+  /* 间距系统 (8px基础) */
+  --apple-space-1: 4px;
+  --apple-space-2: 8px;
+  --apple-space-3: 12px;
+  --apple-space-4: 16px;
+  --apple-space-5: 20px;
+  --apple-space-6: 24px;
+  --apple-space-7: 28px;
+  --apple-space-8: 32px;
+  
+  /* 字体系统 */
+  --apple-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --apple-font-size-xs: 11px;
+  --apple-font-size-sm: 13px;
+  --apple-font-size-base: 15px;
+  --apple-font-size-lg: 17px;
+  --apple-font-size-xl: 20px;
+  --apple-font-size-2xl: 24px;
+  --apple-font-size-3xl: 28px;
+  
+  /* 行高系统 */
+  --apple-line-height-tight: 1.2;
+  --apple-line-height-normal: 1.47;
+  --apple-line-height-relaxed: 1.6;
+  
+  /* 动画系统 */
+  --apple-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --apple-transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --apple-transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* 毛玻璃效果 */
+  --apple-glass-bg: rgba(255, 255, 255, 0.72);
+  --apple-glass-border: rgba(255, 255, 255, 0.18);
+  --apple-glass-shadow: rgba(0, 0, 0, 0.04);
+}
+
+/* === 全局样式重置 === */
+.apple-style * {
+  box-sizing: border-box;
+}
+
+.apple-style body {
+  font-family: var(--apple-font-family);
+  font-size: var(--apple-font-size-base);
+  line-height: var(--apple-line-height-normal);
+  color: var(--apple-gray-7);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* === 按钮系统 === */
+.apple-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--apple-space-2);
+  padding: var(--apple-space-3) var(--apple-space-5);
+  font-family: var(--apple-font-family);
+  font-size: var(--apple-font-size-base);
+  font-weight: 500;
+  line-height: var(--apple-line-height-tight);
+  text-decoration: none;
+  border: none;
+  border-radius: var(--apple-radius-md);
+  cursor: pointer;
+  transition: var(--apple-transition-normal);
+  outline: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.apple-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* 主要按钮 */
+.apple-btn-primary {
+  background: var(--apple-primary);
+  color: white;
+}
+
+.apple-btn-primary:hover:not(:disabled) {
+  background: #7BC49A;  /* 稍深的绿色悬停效果 */
+  transform: translateY(-1px);
+  box-shadow: var(--apple-shadow-md);
+}
+
+.apple-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--apple-shadow-sm);
+}
+
+/* 次要按钮 */
+.apple-btn-secondary {
+  background: var(--apple-gray-2);
+  color: var(--apple-gray-7);
+}
+
+.apple-btn-secondary:hover:not(:disabled) {
+  background: var(--apple-gray-3);
+  transform: translateY(-1px);
+}
+
+.apple-btn-secondary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* 文字按钮 */
+.apple-btn-text {
+  background: transparent;
+  color: var(--apple-primary);
+  padding: var(--apple-space-2) var(--apple-space-3);
+}
+
+.apple-btn-text:hover:not(:disabled) {
+  background: rgba(138, 217, 177, 0.08);  /* 指定绿色悬停背景 */
+  border-radius: var(--apple-radius-sm);
+}
+
+/* 危险按钮 */
+.apple-btn-danger {
+  background: var(--apple-danger);
+  color: white;
+}
+
+.apple-btn-danger:hover:not(:disabled) {
+  background: #D70015;
+  transform: translateY(-1px);
+  box-shadow: var(--apple-shadow-md);
+}
+
+/* 小按钮 */
+.apple-btn-sm {
+  padding: var(--apple-space-2) var(--apple-space-4);
+  font-size: var(--apple-font-size-sm);
+}
+
+/* 大按钮 */
+.apple-btn-lg {
+  padding: var(--apple-space-4) var(--apple-space-6);
+  font-size: var(--apple-font-size-lg);
+}
+
+/* === 输入框系统 === */
+.apple-input {
+  width: 100%;
+  padding: var(--apple-space-3) var(--apple-space-4);
+  font-family: var(--apple-font-family);
+  font-size: var(--apple-font-size-base);
+  line-height: var(--apple-line-height-normal);
+  color: var(--apple-gray-7);
+  background: white;
+  border: 1px solid var(--apple-gray-3);
+  border-radius: var(--apple-radius-md);
+  outline: none;
+  transition: var(--apple-transition-normal);
+}
+
+.apple-input::placeholder {
+  color: var(--apple-gray-5);
+}
+
+.apple-input:focus {
+  border-color: var(--apple-primary);
+  box-shadow: 0 0 0 3px rgba(138, 217, 177, 0.1);  /* 指定绿色焦点阴影 */
+}
+
+.apple-input:disabled {
+  background: var(--apple-gray-1);
+  color: var(--apple-gray-5);
+  cursor: not-allowed;
+}
+
+/* 搜索输入框 */
+.apple-input-search {
+  padding-left: var(--apple-space-8);
+  background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7.33333 12.6667C10.2789 12.6667 12.6667 10.2789 12.6667 7.33333C12.6667 4.38781 10.2789 2 7.33333 2C4.38781 2 2 4.38781 2 7.33333C2 10.2789 4.38781 12.6667 7.33333 12.6667Z' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M14 14L11.1 11.1' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: var(--apple-space-4) center;
+}
+
+/* === 卡片系统 === */
+.apple-card {
+  background: white;
+  border-radius: var(--apple-radius-lg);
+  box-shadow: var(--apple-shadow-sm);
+  overflow: hidden;
+  transition: var(--apple-transition-normal);
+}
+
+.apple-card:hover {
+  box-shadow: var(--apple-shadow-md);
+}
+
+.apple-card-interactive {
+  cursor: pointer;
+}
+
+.apple-card-interactive:active {
+  transform: scale(0.98);
+}
+
+/* === 毛玻璃效果 === */
+.apple-glass {
+  background: var(--apple-glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--apple-glass-border);
+  box-shadow: 0 8px 32px var(--apple-glass-shadow);
+}
+
+/* === 模态框系统 === */
+.apple-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: var(--apple-transition-normal);
+}
+
+.apple-modal-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.apple-modal {
+  background: white;
+  border-radius: var(--apple-radius-2xl);
+  box-shadow: var(--apple-shadow-xl);
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: hidden;
+  transform: scale(0.9) translateY(20px);
+  transition: var(--apple-transition-normal);
+}
+
+.apple-modal-overlay.visible .apple-modal {
+  transform: scale(1) translateY(0);
+}
+
+/* === 徽章系统 === */
+.apple-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--apple-space-2);
+  font-size: var(--apple-font-size-xs);
+  font-weight: 600;
+  border-radius: var(--apple-radius-sm);
+  background: var(--apple-gray-2);
+  color: var(--apple-gray-6);
+}
+
+.apple-badge-primary {
+  background: rgba(138, 217, 177, 0.1);  /* 指定绿色徽章背景 */
+  color: var(--apple-primary);
+}
+
+.apple-badge-success {
+  background: rgba(52, 199, 89, 0.1);
+  color: var(--apple-success);
+}
+
+.apple-badge-warning {
+  background: rgba(255, 149, 0, 0.1);
+  color: var(--apple-warning);
+}
+
+.apple-badge-danger {
+  background: rgba(255, 59, 48, 0.1);
+  color: var(--apple-danger);
+}
+
+/* === 标签样式 === */
+.apple-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--apple-space-1);
+  padding: var(--apple-space-1) var(--apple-space-3);
+  font-size: var(--apple-font-size-sm);
+  font-weight: 500;
+  border-radius: var(--apple-radius-sm);
+  background: var(--apple-gray-2);
+  color: var(--apple-gray-6);
+  transition: var(--apple-transition-fast);
+}
+
+.apple-tag:hover {
+  background: var(--apple-gray-3);
+  transform: translateY(-1px);
+}
+
+.apple-tag.selected {
+  background: var(--apple-primary);
+  color: white;
+}
+
+.apple-tag-favorite {
+  background: rgba(255, 149, 0, 0.1);
+  color: var(--apple-warning);
+}
+
+/* === 列表样式 === */
+.apple-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.apple-list-item {
+  display: flex;
+  align-items: center;
+  padding: var(--apple-space-4);
+  border-bottom: 1px solid var(--apple-gray-2);
+  transition: var(--apple-transition-fast);
+  cursor: pointer;
+}
+
+.apple-list-item:hover {
+  background: var(--apple-gray-1);
+}
+
+.apple-list-item:last-child {
+  border-bottom: none;
+}
+
+.apple-list-item.selected {
+  background: rgba(0, 122, 255, 0.08);
+}
+
+/* === 分隔线 === */
+.apple-divider {
+  height: 1px;
+  background: var(--apple-gray-2);
+  margin: var(--apple-space-4) 0;
+}
+
+/* === 加载动画 === */
+.apple-spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--apple-gray-3);
+  border-top-color: var(--apple-primary);
+  border-radius: 50%;
+  animation: apple-spin 0.8s linear infinite;
+}
+
+@keyframes apple-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* === 工具提示 === */
+.apple-tooltip {
+  position: absolute;
+  background: var(--apple-gray-8);
+  color: white;
+  padding: var(--apple-space-2) var(--apple-space-3);
+  border-radius: var(--apple-radius-sm);
+  font-size: var(--apple-font-size-sm);
+  white-space: nowrap;
+  z-index: 100;
+  opacity: 0;
+  visibility: hidden;
+  transition: var(--apple-transition-fast);
+  pointer-events: none;
+}
+
+.apple-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* === 空状态 === */
+.apple-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--apple-space-8) var(--apple-space-6);
+  text-align: center;
+  color: var(--apple-gray-5);
+}
+
+/* === 笔记卡片样式（移除可能冲突的样式） === */
+/* 注释掉可能影响原有flomo样式的代码 */
+
+.apple-empty-state-icon {
+  font-size: 48px;
+  margin-bottom: var(--apple-space-4);
+  opacity: 0.5;
+}
+
+.apple-empty-state-title {
+  font-size: var(--apple-font-size-lg);
+  font-weight: 600;
+  color: var(--apple-gray-6);
+  margin-bottom: var(--apple-space-2);
+}
+
+.apple-empty-state-description {
+  font-size: var(--apple-font-size-base);
+  line-height: var(--apple-line-height-relaxed);
+  margin-bottom: var(--apple-space-6);
+}
+
+/* === 响应式设计 === */
+@media (max-width: 768px) {
+  :root {
+    --apple-space-8: 24px;
+    --apple-space-6: 20px;
+    --apple-space-5: 16px;
+  }
+  
+  .apple-modal {
+    margin: var(--apple-space-4);
+    max-width: calc(100vw - 32px);
+  }
+}
+
+/* === 深色模式支持 === */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --apple-gray-1: #1C1C1E;
+    --apple-gray-2: #2C2C2E;
+    --apple-gray-3: #38383A;
+    --apple-gray-4: #48484A;
+    --apple-gray-5: #636366;
+    --apple-gray-6: #8E8E93;
+    --apple-gray-7: #D1D1D6;
+    --apple-gray-8: #E5E5EA;
+    --apple-gray-9: #F2F2F7;
+    
+    --apple-glass-bg: rgba(28, 28, 30, 0.72);
+    --apple-glass-border: rgba(255, 255, 255, 0.08);
+  }
+  
+  .apple-card {
+    background: var(--apple-gray-2);
+  }
+  
+  .apple-input {
+    background: var(--apple-gray-2);
+    color: var(--apple-gray-8);
+    border-color: var(--apple-gray-4);
+  }
+  
+  .apple-btn-secondary {
+    background: var(--apple-gray-3);
+    color: var(--apple-gray-8);
+  }
+  
+  .apple-btn-secondary:hover:not(:disabled) {
+    background: var(--apple-gray-4);
+  }
+  
+  .apple-list-item:hover {
+    background: var(--apple-gray-3);
+  }
+}
+
+/* === 无障碍支持 === */
+.apple-btn:focus-visible,
+.apple-input:focus-visible,
+.apple-card-interactive:focus-visible {
+  outline: 2px solid var(--apple-primary);
+  outline-offset: 2px;
+}
+
+/* 高对比度模式 */
+@media (prefers-contrast: high) {
+  :root {
+    --apple-primary: #6BB584;  /* 高对比度模式下的深绿色 */
+    --apple-gray-3: #666666;
+    --apple-gray-5: #333333;
+  }
+}
+
+/* 减少动画模式 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* === 🔧 增强的聚类分析样式 === */
+
+/* 增强的聚类显示 */
+.govern-cluster.enhanced {
+  background: white;
+  border: 1px solid var(--apple-gray-3);
+  border-radius: var(--apple-radius-lg);
+  padding: var(--apple-space-4);
+  margin-bottom: var(--apple-space-4);
+  transition: var(--apple-transition-normal);
+}
+
+.govern-cluster.enhanced:hover {
+  border-color: var(--apple-gray-4);
+  box-shadow: var(--apple-shadow-md);
+}
+
+.govern-cluster.enhanced.confirmed {
+  border-color: var(--apple-success);
+  background: rgba(52, 199, 89, 0.02);
+}
+
+.govern-cluster.enhanced.rejected {
+  border-color: var(--apple-danger);
+  background: rgba(255, 59, 48, 0.02);
+  opacity: 0.7;
+}
+
+/* 聚类头部 */
+.cluster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--apple-space-3);
+}
+
+.cluster-scores {
+  display: flex;
+  gap: var(--apple-space-2);
+  align-items: center;
+}
+
+.similarity-score {
+  background: var(--apple-primary);
+  color: white;
+  padding: 2px var(--apple-space-2);
+  border-radius: var(--apple-radius-sm);
+  font-size: var(--apple-font-size-xs);
+  font-weight: 600;
+}
+
+.confidence-badge {
+  padding: 2px var(--apple-space-2);
+  border-radius: var(--apple-radius-sm);
+  font-size: var(--apple-font-size-xs);
+  font-weight: 600;
+}
+
+.confidence-badge.high {
+  background: var(--apple-success);
+  color: white;
+}
+
+.confidence-badge.medium {
+  background: var(--apple-warning);
+  color: white;
+}
+
+.confidence-badge.low {
+  background: var(--apple-danger);
+  color: white;
+}
+
+/* 聚类标签 */
+.cluster-tags .cluster-tag.primary {
+  background: #30CF79;  /* 指定的绿色，只比其他标签稍深 */
+  color: white;
+  font-weight: 600;
+}
+
+/* 相似性原因说明 */
+.cluster-reason {
+  display: flex;
+  align-items: center;
+  gap: var(--apple-space-2);
+  margin: var(--apple-space-3) 0;
+  padding: var(--apple-space-3);
+  background: var(--apple-gray-1);
+  border-radius: var(--apple-radius-md);
+  font-size: var(--apple-font-size-sm);
+  color: var(--apple-gray-6);
+}
+
+.reason-icon {
+  font-size: var(--apple-font-size-base);
+}
+
+/* 聚类操作按钮 */
+.cluster-actions {
+  display: flex;
+  gap: var(--apple-space-2);
+  margin-top: var(--apple-space-3);
+}
+
+.cluster-confirm-btn.confirmed {
+  background: var(--apple-success) !important;
+  color: white !important;
+}
+
+.cluster-reject-btn.rejected {
+  background: var(--apple-danger) !important;
+  color: white !important;
+}
+
+/* 分析模式选择器 */
+.analysis-mode-section {
+  margin-bottom: 16px;
+}
+
+/* 聚类详细分析弹窗样式已删除 */
+
+/* 🔧 基础弹窗样式 */
+.flomo-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 20px;
+}
+
+.flomo-modal {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.flomo-modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.flomo-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.flomo-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.flomo-modal-close:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.flomo-modal-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.flomo-modal-footer {
+  padding: 16px 24px 20px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.flomo-button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: none;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.flomo-button.secondary {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.flomo-button.secondary:hover {
+  background: #e5e7eb;
+}
+
+/* 关键发现样式已删除 */
+
+.mode-options {
+  display: flex;
+  gap: var(--apple-space-2);
+}
+
+.mode-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--apple-space-2);
+  cursor: pointer;
+  padding: var(--apple-space-2);
+  border-radius: var(--apple-radius-sm);
+  /* 移除不必要的transition和hover效果 */
+}
+
+.mode-option input[type="radio"]:checked + span {
+  color: var(--apple-primary);
+  font-weight: 600;
+}
+
+/* 治理队列样式已删除 */
