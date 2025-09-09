@@ -1243,7 +1243,7 @@ window.FlomoUI.Styles = class Styles {
         transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) !important;
         box-shadow: 0 2px 8px rgba(0,0,0,0.04) !important;
         cursor: pointer !important;
-        user-select: none !important;
+        user-select: text !important; /* 恢复文本选择功能 */
       }
 
       /* 选中状态下的标签样式优化 */

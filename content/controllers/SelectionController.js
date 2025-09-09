@@ -112,8 +112,11 @@ window.FlomoUI.SelectionController = class SelectionController {
         // 排除保存按钮和编辑相关按钮
         const isSaveElement = e.target.closest('.saveBtn, .save-button, [data-action="save"], button[title*="保存"], .confirm-button, .submit-button');
 
-        if (!isInteractiveElement && !isEditElement && !isSaveElement) {
-          // 使用更高优先级的事件处理
+        // 检查是否有文本被选中（用户可能正在选择文本）
+        const hasTextSelection = window.getSelection().toString().length > 0;
+
+        if (!isInteractiveElement && !isEditElement && !isSaveElement && !hasTextSelection) {
+          // 只有在没有文本选择的情况下才阻止默认行为
           e.preventDefault();
           e.stopImmediatePropagation();
           this.toggleNoteSelection(noteElement);
@@ -130,14 +133,17 @@ window.FlomoUI.SelectionController = class SelectionController {
         const isEditElement = e.target.closest('button, input, textarea, select, [contenteditable="true"]');
 
         if (!isSaveElement && !isEditElement) {
+          // 检查是否有文本被选中
+          const hasTextSelection = window.getSelection().toString().length > 0;
+
           // 检测双击位置是否在左侧区域
-          if (this.isLeftAreaClick(e, noteElement)) {
-            // 左侧区域：选中标签
+          if (this.isLeftAreaClick(e, noteElement) && !hasTextSelection) {
+            // 左侧区域且无文本选择：选中标签
             e.preventDefault();
             e.stopImmediatePropagation();
             this.toggleNoteSelection(noteElement);
           }
-          // 右侧区域：不阻止事件，保持Flomo原有编辑功能
+          // 右侧区域或有文本选择：不阻止事件，保持Flomo原有编辑功能
         }
       }
     }, true);

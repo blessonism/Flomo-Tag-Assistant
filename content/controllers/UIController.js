@@ -2068,6 +2068,8 @@ window.FlomoUI.UIController = class UIController {
   }
 
   /**
+   * @deprecated 请使用 getSmartTopNRecommendations(allSuggestions, total)
+   * 该方法仅作为后备与向后兼容保留，不再作为主渲染路径。
    * 智能选择最佳3个推荐
    * @param {Array} allSuggestions - 所有推荐
    * @returns {Array} 智能筛选的top3
@@ -3796,15 +3798,18 @@ window.FlomoUI.UIController = class UIController {
       // 简单的本地推荐逻辑：返回最常用的标签
       const topTagsRaw = existingTags.slice(0, 12);
       const range = this.getFocusRange() || 70;
-      const dynamicCounts = { inLibrary: 2, outLibrary: 1, total: 3 };
+      // 使用前端 PanelView 计算预期数量，避免依赖 OpenAIService
+      let expectedTotal = 3;
       try {
-        if (window.OpenAIService?.calculateDynamicTagCounts) {
-          const calc = window.OpenAIService.calculateDynamicTagCounts(range, '');
-          dynamicCounts.inLibrary = calc.inLibrary;
-          dynamicCounts.outLibrary = calc.outLibrary;
-          dynamicCounts.total = calc.total;
+        if (window.FlomoUI?.PanelView?.calculateExpectedTagCount) {
+          expectedTotal = window.FlomoUI.PanelView.calculateExpectedTagCount(range);
         }
       } catch(e) {}
+      const dynamicCounts = {
+        total: expectedTotal,
+        inLibrary: Math.max(1, Math.floor(expectedTotal * 0.6)),
+        outLibrary: Math.max(0, expectedTotal - Math.max(1, Math.floor(expectedTotal * 0.6)))
+      };
 
       const topTags = topTagsRaw
         .slice(0, dynamicCounts.total)

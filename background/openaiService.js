@@ -1776,59 +1776,7 @@ ${statsLines}
     return [...new Set(words)];
   }
 
-  /**
-   * 解析标签推荐响应（支持分级：inLibrary/outOfLibrary）
-   */
-  static parseTagRecommendations(responseText, existingTags = [], options = {}) {
-    const clampConf = (v) => (typeof v === 'number' && !isNaN(v)) ? Math.max(0, Math.min(1, v)) : 0.5;
-    const stdItem = (rec) => ({
-      tag: (rec && typeof rec.tag === 'string') ? rec.tag.trim() : '',
-      confidence: clampConf(rec?.confidence),
-      reason: (rec && rec.reason) ? rec.reason : '语义匹配'
-    });
 
-    try {
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('响应中未找到有效的JSON格式');
-      const data = JSON.parse(jsonMatch[0]);
-
-      // 形态 A：分级返回
-      if (Array.isArray(data.inLibrary) || Array.isArray(data.outOfLibrary)) {
-        const inLib = Array.isArray(data.inLibrary) ? data.inLibrary.map(stdItem).filter(x => x.tag) : [];
-        const outLibRaw = Array.isArray(data.outOfLibrary) ? data.outOfLibrary.map(stdItem).filter(x => x.tag) : [];
-        // outOfLibrary 需要去掉现有标签中的重复
-        const existingSet = new Set(existingTags || []);
-        const outLib = outLibRaw.filter(x => !existingSet.has(x.tag));
-        // 排序
-        inLib.sort((a,b) => b.confidence - a.confidence);
-        outLib.sort((a,b) => b.confidence - a.confidence);
-        return { inLibrary: inLib, outOfLibrary: outLib };
-      }
-
-      // 形态 B：旧格式（单 recommendations 数组）
-      if (!Array.isArray(data.recommendations)) throw new Error('响应格式错误');
-      const items = data.recommendations.map(stdItem).filter(x => x.tag).sort((a,b)=>b.confidence-a.confidence);
-      const set = new Set(existingTags || []);
-      return {
-        inLibrary: items.filter(x => set.has(x.tag)),
-        outOfLibrary: items.filter(x => !set.has(x.tag))
-      };
-    } catch (error) {
-      console.error('解析推荐响应失败:', error, '原始响应:', responseText);
-      // 降级：从文本中抽取若干标签，尽力分桶
-      const fallback = this.fallbackParseRecommendations(responseText, existingTags);
-      const set = new Set(existingTags || []);
-
-      // 根据焦点范围动态确定数量（若无法获取则使用默认70）
-      const focusRange = (typeof options === 'object' && options) ? (options.focusRange || 70) : 70;
-      const dynamicCounts = this.calculateDynamicTagCounts(focusRange, '');
-
-      return {
-        inLibrary: fallback.filter(x => set.has(x.tag)).slice(0, dynamicCounts.inLibrary),
-        outOfLibrary: fallback.filter(x => !set.has(x.tag)).slice(0, dynamicCounts.outLibrary)
-      };
-    }
-  }
 
   /**
    * 从用户现有标签中智能选择补充推荐
