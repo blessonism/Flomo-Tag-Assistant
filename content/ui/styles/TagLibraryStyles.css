@@ -177,7 +177,7 @@
   max-width: 400px;
 }
 
-.search-input {
+.flomo-extension-panel .search-input {
   width: 100%;
   padding: 10px 16px 10px 40px;
   border: 1px solid #d1d5db;
@@ -187,14 +187,14 @@
   transition: all 0.2s ease;
 }
 
-.search-input:focus {
+.flomo-extension-panel .search-input:focus {
   outline: none;
   border-color: #30CF79;
   background: white;
   box-shadow: 0 0 0 3px rgba(48, 207, 121, 0.1);
 }
 
-.search-icon {
+.flomo-extension-panel .search-icon {
   position: absolute;
   left: 12px;
   top: 50%;

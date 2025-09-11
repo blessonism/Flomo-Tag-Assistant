@@ -150,15 +150,15 @@ window.FlomoDOM.PageAdapter = class PageAdapter {
       'input[type="search"]',
       'input[placeholder*="搜索"]',
       'input[placeholder*="search"]',
-      '.search-input',
+      // '.search-input', // 避免匹配到扩展内的搜索框
       '.search-box input'
     ];
 
     for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        return element;
-      }
+      const candidates = Array.from(document.querySelectorAll(selector));
+      // 过滤掉扩展面板内部的元素，确保仅匹配页面原生搜索框
+      const element = candidates.find(el => !el.closest('.flomo-extension-panel'));
+      if (element) return element;
     }
 
     return null;
