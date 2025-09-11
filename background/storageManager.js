@@ -31,7 +31,9 @@ class StorageManager {
     // 新增：标签插入模式 same_line | newline
     tagInsertMode: 'same_line',
     // 新增：插入后是否自动退出编辑（默认：自动退出）
-    autoExitAfterInsert: true
+    autoExitAfterInsert: true,
+    // 新增：左侧选择区域宽度（像素）
+    selectionLeftGutterPx: 200
   };
 
   /**
@@ -494,6 +496,12 @@ static withTimeout(promise, ms, label = 'storage') {
     if (config.cacheExpirationHours < 1 || config.cacheExpirationHours > 168) {
       throw new Error('缓存过期时间必须在1-168小时之间');
     }
+
+    // 左侧选择区域宽度范围校验（24-200px）
+    if (typeof config.selectionLeftGutterPx !== 'number' || isNaN(config.selectionLeftGutterPx)) {
+      config.selectionLeftGutterPx = 200;
+    }
+    if (config.selectionLeftGutterPx < 24) config.selectionLeftGutterPx = 24;
 
     return true;
   }

@@ -83,6 +83,16 @@ window.FlomoDOM.SelectorManager = class SelectorManager {
       '[data-action="save"]',
       'button[title*="保存"]',
       'button[title*="确认"]'
+    ],
+    cancelButtons: [
+      '.cancelBtn',
+      '.cancel-button',
+      '.close-button',
+      '[data-action="cancel"]',
+      'button[title*="取消"]',
+      'button[title*="关闭"]',
+      'button[aria-label*="取消"]',
+      'button[aria-label*="关闭"]'
     ]
   };
 

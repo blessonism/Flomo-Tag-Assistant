@@ -18,6 +18,11 @@ document.addEventListener('DOMContentLoaded', function() {
   const similarityThresholdSelect = document.getElementById('similarityThreshold');
   const autoExitAfterInsertSelect = document.getElementById('autoExitAfterInsert');
   const tagInsertModeSelect = document.getElementById('tagInsertMode');
+  const selectionLeftGutterPxInput = document.getElementById('selectionLeftGutterPx');
+  const selectionLeftGutterPxRange = document.getElementById('selectionLeftGutterPxRange');
+  const selectionLeftGutterPxText = document.getElementById('selectionLeftGutterPxText');
+  const gutterLeftArea = document.getElementById('gutterLeftArea');
+  const gutterPreview = document.getElementById('gutterPreview');
 
   // 加载保存的设置
   loadSettings();
@@ -71,6 +76,7 @@ document.addEventListener('DOMContentLoaded', function() {
       enableAnalytics: false,
       // 新增：插入后是否自动退出编辑
       autoExitAfterInsert: autoExitAfterInsertSelect.value === 'true'
+      ,selectionLeftGutterPx: Math.max(24, parseInt(selectionLeftGutterPxInput.value || (selectionLeftGutterPxRange && selectionLeftGutterPxRange.value) || '200'))
     };
 
     // 验证必填字段
@@ -222,6 +228,12 @@ document.addEventListener('DOMContentLoaded', function() {
         tagInsertModeSelect.value = result.tagInsertMode;
       }
       autoExitAfterInsertSelect.value = (result.autoExitAfterInsert ? 'true' : 'false');
+      // 左侧选择区域宽度
+      const gutterPx = Math.max(24, parseInt(result.selectionLeftGutterPx || 200));
+      selectionLeftGutterPxInput.value = String(gutterPx);
+      if (selectionLeftGutterPxRange) selectionLeftGutterPxRange.value = String(gutterPx);
+      updateGutterPreview(gutterPx);
+      applyDynamicMaxFromPreview();
 
       // 实验：AI 聚类
       enableAIAssistedClustering.checked = !!result.enableAIAssistedClustering;
@@ -230,6 +242,64 @@ document.addEventListener('DOMContentLoaded', function() {
       console.error('加载设置失败:', error);
     }
   }
+
+  // 预览更新逻辑
+  function updateGutterPreview(px) {
+    const val = Math.max(24, parseInt(px || 200));
+    if (gutterLeftArea) gutterLeftArea.style.width = val + 'px';
+    if (selectionLeftGutterPxText) selectionLeftGutterPxText.textContent = val + ' px';
+  }
+
+  // 计算预览容器宽度作为最大值
+  function getPreviewMax() {
+    if (!gutterPreview) return 200;
+    const w = Math.round(gutterPreview.clientWidth || 525);
+    return Math.max(24, w);
+  }
+
+  // 根据预览宽度应用动态最大值，并在需要时收敛当前值
+  function applyDynamicMaxFromPreview() {
+    const max = getPreviewMax();
+    if (selectionLeftGutterPxRange) selectionLeftGutterPxRange.max = String(max);
+    if (selectionLeftGutterPxInput) selectionLeftGutterPxInput.max = String(max);
+
+    const current = parseInt(selectionLeftGutterPxInput.value || '200') || 200;
+    const clamped = Math.min(Math.max(24, current), max);
+    selectionLeftGutterPxInput.value = String(clamped);
+    if (selectionLeftGutterPxRange) selectionLeftGutterPxRange.value = String(clamped);
+    updateGutterPreview(clamped);
+  }
+
+  if (selectionLeftGutterPxRange) {
+    selectionLeftGutterPxRange.addEventListener('input', (e) => {
+      const max = getPreviewMax();
+      const val = Math.min(max, Math.max(24, parseInt(e.target.value || '200') || 200));
+      e.target.max = String(max);
+      selectionLeftGutterPxInput.max = String(max);
+      selectionLeftGutterPxInput.value = String(val);
+      selectionLeftGutterPxRange.value = String(val);
+      updateGutterPreview(val);
+    });
+  }
+  if (selectionLeftGutterPxInput) {
+    selectionLeftGutterPxInput.addEventListener('input', (e) => {
+      const max = getPreviewMax();
+      let val = parseInt(e.target.value || '200');
+      if (isNaN(val)) val = 200;
+      val = Math.min(max, Math.max(24, val));
+      e.target.value = String(val);
+      if (selectionLeftGutterPxRange) {
+        selectionLeftGutterPxRange.max = String(max);
+        selectionLeftGutterPxRange.value = String(val);
+      }
+      updateGutterPreview(val);
+    });
+  }
+
+  // 窗口尺寸变化时，重新计算最大值
+  window.addEventListener('resize', () => {
+    applyDynamicMaxFromPreview();
+  });
 
   // 显示状态消息
   function showStatus(message, type) {

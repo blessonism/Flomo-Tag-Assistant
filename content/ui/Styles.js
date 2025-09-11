@@ -258,6 +258,22 @@ window.FlomoUI.Styles = class Styles {
       }
 
       /* 按钮样式 - 恢复原来的主题绿色 */
+
+      /* 左侧双击选择热点区域 */
+      .flomo-note-left-hotspot {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: var(--flomo-left-gutter-px, 200px);
+        pointer-events: none; /* 允许从左侧开始文本选择，不拦截事件 */
+        background: transparent;
+        z-index: 1;
+      }
+      /* 按住Shift时显示热点区域提示（仅视觉，不拦截） */
+      body.show-area-hints .flomo-note-left-hotspot {
+        background: rgba(48,207,121,.06);
+      }
       .flomo-button {
         appearance: none;
         border: none;
@@ -1218,6 +1234,19 @@ window.FlomoUI.Styles = class Styles {
         box-shadow: 0 2px 4px rgba(48, 207, 121, 0.25);
         animation: pillSlideIn 0.3s ease-out;
         z-index: 100;
+        pointer-events: none; /* 不拦截点击，避免挡住保存按钮 */
+      }
+
+      /* 编辑态隐藏右下角胶囊（通过运行时 class 控制） */
+      .memo.normal.is-selected.flomo-editing-active::after,
+      .memo.is-selected.flomo-editing-active::after,
+      .memo-item.is-selected.flomo-editing-active::after,
+      .note-item.is-selected.flomo-editing-active::after,
+      [data-slug].is-selected.flomo-editing-active::after,
+      [data-testid="memo-item"].is-selected.flomo-editing-active::after,
+      .card-memo.is-selected.flomo-editing-active::after,
+      .memo-card.is-selected.flomo-editing-active::after {
+        display: none !important;
       }
 
       @keyframes pillSlideIn {

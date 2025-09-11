@@ -12,6 +12,7 @@ window.FlomoUI.SelectionController = class SelectionController {
   static selectedNotes = new Map(); // noteId -> noteData
   static selectionMode = 'manual'; // 'manual', 'all', 'visible', 'filtered'
   static isInitialized = false;
+  static leftGutterPx = 200; // 默认左侧区域宽度
 
   /**
    * 初始化选择控制器
@@ -21,10 +22,45 @@ window.FlomoUI.SelectionController = class SelectionController {
 
     this.setupEventListeners();
     this.injectSelectionUI();
+    this.applyLeftGutterWidth(this.leftGutterPx);
+    // 异步加载配置并应用左侧区域宽度
+    try {
+      chrome.runtime.sendMessage({ type: 'GET_CONFIG' }, (response) => {
+        const cfg = response?.data || response || {};
+        const px = Math.max(24, parseInt(cfg.selectionLeftGutterPx || 200));
+        this.applyLeftGutterWidth(px);
+        console.log('[SelectionController] 已应用配置(来自GET_CONFIG): leftGutterPx =', px);
+      });
+    } catch (_) {}
+    // 直接从 storage.local 读取一次，作为兜底（避免消息路径异常）
+    try {
+      chrome.storage?.local?.get?.('extension_config', (obj) => {
+        const cfg = obj?.extension_config || {};
+        if (cfg && typeof cfg.selectionLeftGutterPx !== 'undefined') {
+          const px = Math.max(24, parseInt(cfg.selectionLeftGutterPx));
+          if (!isNaN(px)) {
+            this.applyLeftGutterWidth(px);
+            console.log('[SelectionController] 已应用配置(来自storage.local): leftGutterPx =', px);
+          }
+        }
+      });
+    } catch(_) {}
     this.initTutorial();
     this.isInitialized = true;
 
     console.log('SelectionController 已初始化');
+  }
+
+  /**
+   * 应用左侧区域宽度（像素）并更新CSS变量
+   */
+  static applyLeftGutterWidth(px) {
+    if (typeof px !== 'number' || isNaN(px)) return;
+    const clamped = Math.max(24, px);
+    this.leftGutterPx = clamped;
+    try {
+      document.documentElement.style.setProperty('--flomo-left-gutter-px', `${clamped}px`);
+    } catch (_) {}
   }
 
   /**
@@ -101,52 +137,90 @@ window.FlomoUI.SelectionController = class SelectionController {
    * 设置事件监听器
    */
   static setupEventListeners() {
-    // 方案A：高优先级事件捕获
-    document.addEventListener('click', (e) => {
-      const noteElement = this.findNoteElement(e.target);
-
-      if (noteElement) {
-        // 检查是否点击了链接、按钮等交互元素
-        const isInteractiveElement = e.target.closest('a, button, input, textarea, select, [contenteditable="true"]');
-        const isEditElement = e.target.closest('.edit-button, .edit-icon, [data-action="edit"], .display, .mainContent, .content.copy-allowed, .richText');
-        // 排除保存按钮和编辑相关按钮
-        const isSaveElement = e.target.closest('.saveBtn, .save-button, [data-action="save"], button[title*="保存"], .confirm-button, .submit-button');
-
-        // 检查是否有文本被选中（用户可能正在选择文本）
-        const hasTextSelection = window.getSelection().toString().length > 0;
-
-        if (!isInteractiveElement && !isEditElement && !isSaveElement && !hasTextSelection) {
-          // 只有在没有文本选择的情况下才阻止默认行为
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          this.toggleNoteSelection(noteElement);
-        }
-      }
-    }, true); // 使用捕获阶段
-
-    // 方案B：区域划分的双击处理
-    document.addEventListener('dblclick', (e) => {
-      const noteElement = this.findNoteElement(e.target);
-      if (noteElement) {
-        // 排除保存按钮和编辑相关元素
-        const isSaveElement = e.target.closest('.saveBtn, .save-button, [data-action="save"], button[title*="保存"], .confirm-button, .submit-button');
-        const isEditElement = e.target.closest('button, input, textarea, select, [contenteditable="true"]');
-
-        if (!isSaveElement && !isEditElement) {
-          // 检查是否有文本被选中
+    // 方案A（调整）：单击不再切换选择，避免与双击冲突
+    // 仅在点击页面空白处时清空选择，且不干扰站点默认行为
+    document.addEventListener(
+      'click',
+      (e) => {
+        const noteElement = this.findNoteElement(e.target);
+        if (noteElement) {
+          // 左侧区域的单击：阻止进入编辑，但不改变选中状态
           const hasTextSelection = window.getSelection().toString().length > 0;
-
-          // 检测双击位置是否在左侧区域
-          if (this.isLeftAreaClick(e, noteElement) && !hasTextSelection) {
-            // 左侧区域且无文本选择：选中标签
+          if (!hasTextSelection && this.isLeftAreaClick(e, noteElement)) {
             e.preventDefault();
             e.stopImmediatePropagation();
-            this.toggleNoteSelection(noteElement);
           }
-          // 右侧区域或有文本选择：不阻止事件，保持Flomo原有编辑功能
+          return;
         }
-      }
-    }, true);
+
+        // 点击在笔记之外，清空选择（不影响站点默认行为，不拦截事件）
+        if (!e.target.closest('.flomo-extension-panel')) {
+          this.clearSelection();
+        }
+      },
+      true
+    );
+
+    // 方案B（调整）：仅当双击发生在左侧区域时才切换选中
+    document.addEventListener(
+      'dblclick',
+      (e) => {
+        const noteElement = this.findNoteElement(e.target);
+        if (!noteElement) return;
+
+        // 仅在左侧区域内响应双击（不依赖热点，以便左侧也能起始文本选择）
+        if (!this.isLeftAreaClick(e, noteElement)) return;
+
+        // 排除保存按钮与内置交互（理论上热点内不会包含这些）
+        const isSaveElement = e.target.closest(
+          '.saveBtn, .save-button, [data-action="save"], button[title*="保存"], .confirm-button, .submit-button'
+        );
+        if (isSaveElement) return;
+
+        // 双击左侧区域：切换选中并拦截，防止进入编辑
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.toggleNoteSelection(noteElement);
+      },
+      true
+    );
+
+    // 右侧双击进入编辑：立即隐藏选中徽章（不阻止编辑）
+    document.addEventListener(
+      'dblclick',
+      (e) => {
+        const noteElement = this.findNoteElement(e.target);
+        if (!noteElement) return;
+        if (this.isLeftAreaClick(e, noteElement)) return; // 仅处理右侧
+
+        // 预先标记为编辑态，立即隐藏徽章；不拦截事件，保留原生编辑行为
+        noteElement.classList.add('flomo-editing-active');
+      },
+      true
+    );
+
+    // 文本选择拖拽期间，禁用左侧热点的指针事件，避免跨越左侧区域时丢失文本选择
+    document.addEventListener(
+      'mousedown',
+      (e) => {
+        try {
+          if (e.button !== 0) return; // 仅处理左键
+          // 若按下发生在热点内，保留热点以便双击/点击逻辑
+          if (e.target.closest('.flomo-note-left-hotspot')) return;
+          // 其他情况（通常是从正文开始拖拽选择）暂时禁用热点
+          document.body.classList.add('flomo-disable-hotspot');
+        } catch (_) {}
+      },
+      true
+    );
+
+    document.addEventListener(
+      'mouseup',
+      () => {
+        document.body.classList.remove('flomo-disable-hotspot');
+      },
+      true
+    );
 
     // 方案C：右键选择作为备选
     document.addEventListener('contextmenu', (e) => {
@@ -157,6 +231,81 @@ window.FlomoUI.SelectionController = class SelectionController {
         this.toggleNoteSelection(noteElement);
       }
     }, true);
+
+    // 编辑态切换时隐藏/显示选中徽章：根据编辑输入的焦点变化
+    const editInputsSelector = (window.FlomoDOM?.SelectorManager?.getEditSelectors('inputs') || []).join(',');
+    const saveButtonsSelector = (window.FlomoDOM?.SelectorManager?.getEditSelectors('saveButtons') || []).join(',');
+    const cancelButtonsSelector = (window.FlomoDOM?.SelectorManager?.getEditSelectors('cancelButtons') || []).join(',');
+    if (editInputsSelector) {
+      document.addEventListener('focusin', (e) => {
+        const input = e.target.closest(editInputsSelector);
+        if (!input) return;
+        const noteElement = this.findNoteElement(input);
+        if (noteElement) noteElement.classList.add('flomo-editing-active');
+      }, true);
+
+      document.addEventListener('focusout', (e) => {
+        const input = e.target.closest(editInputsSelector);
+        if (!input) return;
+        setTimeout(() => {
+          const noteElement = this.findNoteElement(input);
+          if (!noteElement) return;
+          const active = document.activeElement;
+          if (!active || !noteElement.contains(active) || !active.matches(editInputsSelector)) {
+            noteElement.classList.remove('flomo-editing-active');
+          }
+        }, 50);
+      }, true);
+    }
+
+    // 点击保存/取消后，调度一次（或多次）徽章判定，以覆盖部分UI中未触发focusout的情况
+    const handleFinalizeClick = (e) => {
+      const target = e.target;
+      if (!target) return;
+      const noteElement = this.findNoteElement(target);
+      if (!noteElement) return;
+
+      const isSaveMatch = saveButtonsSelector && target.closest(saveButtonsSelector);
+      const isCancelMatch = cancelButtonsSelector && target.closest(cancelButtonsSelector);
+
+      // 额外的文本匹配（适配 <span>取消</span> 这类结构）
+      const text = (target.textContent || target.innerText || '').trim();
+      const textLooksLikeCancel = /取消|关闭|收起/.test(text);
+      const textLooksLikeSave = /保存|确认|完成/.test(text);
+
+      // 限制在当前笔记内寻找“文本按钮”祖先，避免全局误判
+      let textAncestorIsButton = false;
+      if (textLooksLikeCancel || textLooksLikeSave) {
+        let el = target;
+        let depth = 0;
+        while (el && depth < 3 && noteElement.contains(el)) {
+          if (el.matches && el.matches('button, [role="button"], .el-button, .el-button--text, .el-dialog__footer *')) {
+            textAncestorIsButton = true;
+            break;
+          }
+          el = el.parentElement;
+          depth++;
+        }
+      }
+
+      const isSave = isSaveMatch || (textLooksLikeSave && textAncestorIsButton);
+      const isCancel = isCancelMatch || (textLooksLikeCancel && textAncestorIsButton);
+      if (!isSave && !isCancel) return;
+
+      // 不拦截默认行为，仅在UI反应后重新判定徽章
+      const schedule = (delay) => setTimeout(() => {
+        if (noteElement) {
+          if (this.isNoteCurrentlyEditing(noteElement)) {
+            noteElement.classList.add('flomo-editing-active');
+          } else {
+            noteElement.classList.remove('flomo-editing-active');
+          }
+        }
+        this.updateEditingBadges();
+      }, delay);
+      [30, 120, 300, 600, 1000].forEach(schedule);
+    };
+    document.addEventListener('click', handleFinalizeClick, true);
 
     // 监听键盘快捷键和区域提示
     document.addEventListener('keydown', (e) => {
@@ -178,9 +327,32 @@ window.FlomoUI.SelectionController = class SelectionController {
     // 监听页面变化
     if (window.FlomoDOM?.ChangeObserver) {
       window.FlomoDOM.ChangeObserver.on('notesChanged', () => {
+        // 新增笔记时补充注入热点区域，并同步刷新选中态
+        this.addSelectionButtons();
         this.refreshSelectionUI();
       });
+      // 结构变化（进入/退出编辑、属性变化等）时，同步编辑态徽章显示
+      window.FlomoDOM.ChangeObserver.on('structureChanged', () => {
+        this.updateEditingBadges();
+      });
     }
+
+    // 监听配置变更（无需刷新页面）：当 options 保存到 chrome.storage.local 后，这里实时更新左侧区域宽度
+    try {
+      if (chrome?.storage?.onChanged) {
+        chrome.storage.onChanged.addListener((changes, areaName) => {
+          if (areaName !== 'local') return;
+          const cfgChange = changes?.extension_config;
+          if (cfgChange && cfgChange.newValue) {
+            const px = parseInt(cfgChange.newValue.selectionLeftGutterPx);
+            if (!isNaN(px)) {
+              this.applyLeftGutterWidth(px);
+              console.log('[SelectionController] 监听到配置变更: leftGutterPx =', px);
+            }
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   /**
@@ -210,7 +382,58 @@ window.FlomoUI.SelectionController = class SelectionController {
       if (!noteElement.querySelector('.flomo-note-selector')) {
         this.addSelectionButton(noteElement);
       }
+
+      // 注入左侧热点区域以增强双击选中体验
+      if (!noteElement.querySelector('.flomo-note-left-hotspot')) {
+        try {
+          if (getComputedStyle(noteElement).position === 'static') {
+            noteElement.style.position = 'relative';
+          }
+
+          const hotspot = document.createElement('div');
+          hotspot.className = 'flomo-note-left-hotspot';
+          hotspot.setAttribute('aria-hidden', 'true');
+
+          // 事件：拦截点击序列，避免站点进入编辑
+          const stopAll = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.stopImmediatePropagation?.();
+          };
+
+          hotspot.addEventListener('mousedown', stopAll, true);
+          // 单击左侧热点：不触发选中，避免误操作；仅拦截以防触发编辑
+          hotspot.addEventListener('click', stopAll, true);
+          hotspot.addEventListener('mouseup', stopAll, true);
+
+          // 双击：在选中/未选中之间切换
+          hotspot.addEventListener(
+            'dblclick',
+            (ev) => {
+              stopAll(ev);
+              this.toggleNoteSelection(noteElement);
+            },
+            true
+          );
+
+          noteElement.appendChild(hotspot);
+        } catch (e) {
+          console.warn('[SelectionController] 注入左侧热点失败:', e);
+        }
+      }
     });
+  }
+
+  /**
+   * 将笔记设置为选中（幂等），并刷新UI与事件
+   * @param {Element} noteElement
+   */
+  static _selectNoteElement(noteElement) {
+    const noteData = window.FlomoDOM?.NoteExtractor?.extract(noteElement);
+    if (!noteData) return;
+    this.selectNote(noteData);
+    this.updateSelectionUI(noteElement, true);
+    this.notifySelectionChanged();
   }
 
   /**
@@ -363,6 +586,57 @@ window.FlomoUI.SelectionController = class SelectionController {
         this.updateSelectionUI(noteElement, isSelected);
       }
     });
+    // 刷新时也同步一次徽章显示
+    this.updateEditingBadges();
+  }
+
+  /**
+   * 根据当前是否处于编辑态，统一同步徽章隐藏/显示
+   */
+  static updateEditingBadges() {
+    const noteElements = window.FlomoDOM?.SelectorManager?.findGlobalElements('note') || [];
+    noteElements.forEach((noteElement) => {
+      if (this.isNoteCurrentlyEditing(noteElement)) {
+        noteElement.classList.add('flomo-editing-active');
+      } else {
+        noteElement.classList.remove('flomo-editing-active');
+      }
+    });
+  }
+
+  /**
+   * 判断笔记是否处于编辑态（稳健版）
+   */
+  static isNoteCurrentlyEditing(noteElement) {
+    try {
+      if (!noteElement) return false;
+      const container = window.FlomoDOM?.EditModeManager?.findNoteContainer
+        ? window.FlomoDOM.EditModeManager.findNoteContainer(noteElement) || noteElement
+        : noteElement;
+
+      // 若容器或卡片带有编辑态class
+      if (container.classList.contains('editing') || noteElement.classList.contains('editing')) {
+        return true;
+      }
+
+      const inputsSel = (window.FlomoDOM?.SelectorManager?.getEditSelectors('inputs') || []).join(',');
+      const saveSel = (window.FlomoDOM?.SelectorManager?.getEditSelectors('saveButtons') || []).join(',');
+      const editor = inputsSel ? container.querySelector(inputsSel) : null;
+
+      // 存在“保存按钮”通常意味着处于编辑态
+      if (saveSel && container.querySelector(saveSel)) return true;
+
+      if (editor) {
+        const active = document.activeElement;
+        const activeInEditor = !!(active && (active === editor || editor.contains(active)));
+        const editorVisible = !!(editor instanceof Element && editor.offsetParent !== null);
+        if (activeInEditor && editorVisible) return true;
+      }
+
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /**
@@ -380,8 +654,8 @@ window.FlomoUI.SelectionController = class SelectionController {
       const clickX = event.clientX - rect.left;
       const cardWidth = rect.width;
 
-      // 左侧区域占40%，右侧区域占60%
-      const leftAreaWidth = cardWidth * 0.4;
+      // 左侧区域宽度：配置的像素宽度，但不超过卡片实际宽度
+      const leftAreaWidth = Math.min(cardWidth, Math.max(24, this.leftGutterPx || 200));
 
       console.log(`[SelectionController] 双击检测: 点击位置=${clickX.toFixed(1)}, 卡片宽度=${cardWidth.toFixed(1)}, 左侧区域=${leftAreaWidth.toFixed(1)}`);
 
